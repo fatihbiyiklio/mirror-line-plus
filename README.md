@@ -4,22 +4,46 @@
 
 Cihazlar aynı Wi-Fi ağı veya SIM kartlı telefonun mobil erişim noktası üzerinden doğrudan haberleşir. MirrorLine için hesap ya da ayrı bir sunucu gerekmez.
 
-[**0.9.4 sürümünü indir**](https://github.com/fatihbiyiklio/mirror-line-plus/releases/tag/0.9.4) · [Kurulum](#kurulum) · [Görüşme sesi](#görüşme-sesi) · [Sorun giderme](#sorun-giderme) · [Kaynak kod](#kaynak-kod)
-
-![MirrorLine Plus Windows uygulamasının genel bakışı. Örnek SMS, arama ve bildirimler aynı zaman çizelgesinde.](docs/Windows-11.png)
-
-*Windows uygulamasından örnek görünüm. Görseldeki kayıtlar test verisidir.*
+[**0.9.5 kararlı sürümünü indir**](https://github.com/fatihbiyiklio/mirror-line-plus/releases/tag/0.9.5) · [Android ekranları](#android-ekranları) · [Windows ekranları](#windows-ekranları) · [Kurulum](#kurulum) · [Görüşme sesi](#görüşme-sesi) · [Sorun giderme](#sorun-giderme) · [Kaynak kod](#kaynak-kod)
 
 ## İndir
 
 | Dosya | Kullanım |
 | --- | --- |
-| [Android ARM64 · APK](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/MirrorLine-Plus-0.9.4-android-arm64.apk) | Aynı APK’yı iki telefona da kurun. İlk açılışta her telefona ayrı rol verin. |
-| [Windows x64 · ZIP](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/MirrorLine-Plus-0.9.4-windows-x64.zip) | Java 17 pakete dahildir. ZIP’in **tamamını** yazabildiğiniz bir klasöre çıkarın ve **MirrorLine Plus.cmd** dosyasını açın. |
-| [SHA256SUMS.txt](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/SHA256SUMS.txt) | İndirdiğiniz dosyanın özetini PowerShell’de `Get-FileHash .\dosya-adı -Algorithm SHA256` ile karşılaştırabilirsiniz. |
+| [Android 9+ · ARM64 APK](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/MirrorLine-Plus-0.9.5-android-arm64.apk) | Aynı APK’yı iki telefona da kurun. İlk açılışta her telefona ayrı rol verin. |
+| [Windows x64 · ZIP](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/MirrorLine-Plus-0.9.5-windows-x64.zip) | Java 17 pakete dahildir. ZIP’in **tamamını** yazabildiğiniz bir klasöre çıkarın ve **MirrorLine Plus.cmd** dosyasını açın. |
+| [SHA256SUMS.txt](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/SHA256SUMS.txt) | İndirdiğiniz dosyanın özetini PowerShell’de `Get-FileHash .\dosya-adı -Algorithm SHA256` ile karşılaştırabilirsiniz. |
 
 > [!IMPORTANT]
-> Bu sürüm deneme amaçlıdır. APK, hata ayıklama kapalı olarak derlenir ve mevcut Plus test kurulumlarının anahtarıyla imzalanır. Android’de arama sesinin aktarılması cihazın ses altyapısına bağlıdır. Yalnızca kendi kontrolünüzdeki cihazlarla ve güvendiğiniz ağlarda kullanın. SMS paylaşımı tek kullanımlık doğrulama kodlarını da kapsar.
+> Android’de arama sesinin aktarılması cihazın ses altyapısına bağlıdır. Yalnızca kendi kontrolünüzdeki cihazlarla ve güvendiğiniz ağlarda kullanın. SMS paylaşımı tek kullanımlık doğrulama kodlarını da kapsar.
+
+### Mevcut eşleşmeyi koruyarak güncelleme
+
+**Uygulamayı kaldırmayın ve verileri temizlemeyin.** 0.9.5 sürümü MirrorLine Plus’a özel yayın anahtarıyla imzalanmıştır. Bu depodaki 0.9.4 ile aynı test sertifikasını kullanan önceki Plus kurulumlarından geçiş için Android’in [imza geçmişi desteği](https://source.android.com/docs/security/features/apksigning/v3) kullanılır.
+
+1. Önce SIM kartlı telefonda, ardından ikinci telefonda APK’yı açıp **Güncelle**’yi seçin. Android imza uyuşmazlığı bildirirse kurulumu durdurun. Kaldırıp yeniden yüklemek yerel verileri siler.
+2. Uygulamayı açıp bağlantıyı ve Shizuku durumunu kontrol edin. Mevcut eşleşmeyi kaldırmanız veya yeni QR kodu oluşturmanız gerekmez.
+3. Windows uygulamasından sistem tepsisindeki **Çıkış** ile çıkın. Yeni ZIP’i ayrı klasöre çıkarıp **MirrorLine Plus.cmd** dosyasını açın. Windows eşleşmesi ve geçmişi uygulama klasörünün dışında saklanır.
+
+APK, ARM64 işlemcili Android 9 ve üstünü hedefler. Android 13 ve üzeri önerilir. Sürümün imzası ve veri devri izni paket üzerinde doğrulandı. Fiziksel cihazda yerinde güncelleme henüz denenmedi. Geçişten sonra eski test imzalı APK’yı mevcut kurulumun üzerine yükleyemezsiniz.
+
+## Android ekranları
+
+| Akış | Gelen arama | Canlı görüşme |
+| :---: | :---: | :---: |
+| [![SMS, çağrı ve bildirim akışı](docs/android-feed.png)](docs/android-feed.png) | [![Gelen SIM aramasını yanıtla veya reddet](docs/android-ringing.png)](docs/android-ringing.png) | [![Görüşme süresi, sessize alma, hoparlör ve aramayı bitirme](docs/android-live.png)](docs/android-live.png) |
+
+| SMS yazışması | Telefonun rolü | Windows eşleştirme |
+| :---: | :---: | :---: |
+| [![İki yönlü SMS yazışması](docs/android-sms.png)](docs/android-sms.png) | [![SIM kartlı ve SIM’siz telefon rolleri](docs/android-roles.png)](docs/android-roles.png) | [![Süreli bağlantı kodu ve paylaşım izinleri](docs/android-pairing.png)](docs/android-pairing.png) |
+
+## Windows ekranları
+
+![Windows’ta devam eden görüşme, mikrofon ve kapatma düğmeleri ile son etkinlikler](docs/windows-live.png)
+
+[Windows genel bakış ekranını aç](docs/Windows-11.png)
+
+*Görseller uygulamanın arayüz testlerinde örnek verilerle oluşturuldu. Adlar, mesajlar, görüşme ve eşleştirme kodu temsilidir. Görselleri büyütmek için üzerlerine tıklayın.*
 
 ## Kurulum
 
@@ -57,7 +81,7 @@ Geliştirme sırasında Galaxy A57 (Android 17) ve Galaxy A23 (Android 14) ile t
 
 ## Geçmiş ve silme
 
-**0.9.4 ile** Windows uygulaması kapatılıp açıldığında geçmiş ve telefon adı korunur. Bağlantı kurulunca telefonun MirrorLine geçmişinde bulunan ve paylaşımına izin verilen kayıtlar özgün tarihleriyle birleştirilir. Bilgisayar kapalıyken gelen kayıtlar yeniden zil çaldırmaz. Telefonda tutulmayan eski mesajlar ve aramalar sistem uygulamalarından içe aktarılmaz.
+Windows uygulaması kapatılıp açıldığında geçmiş ve telefon adı korunur. Bağlantı kurulunca telefonun MirrorLine geçmişinde bulunan ve paylaşımına izin verilen kayıtlar özgün tarihleriyle birleştirilir. Bilgisayar kapalıyken gelen kayıtlar yeniden zil çaldırmaz. Telefonda tutulmayan eski mesajlar ve aramalar sistem uygulamalarından içe aktarılmaz.
 
 | İşlem | Sonuç |
 | --- | --- |
@@ -99,7 +123,20 @@ flutter test
 flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
 ```
 
-Android uygulama kimliği mevcut Plus kurulumlarıyla uyumluluk için `io.github.yildizib.mirrorline.qrtest` olarak korunur. Varsayılan Gradle ayarı yerel test anahtarını kullanır. Kendi dağıtımınız için imzalama ayarını yapılandırın ve özel anahtarınızı depo dışında saklayın. Farklı imzayla üretilen APK mevcut kurulumun üzerine yüklenemez.
+Android uygulama kimliği mevcut Plus kurulumlarıyla uyumluluk için `io.github.yildizib.mirrorline.qrtest` olarak korunur. Release derlemesi imzasız APK üretir. Debug anahtarı otomatik olarak kullanılmaz. Kendi dağıtımınızı [apksigner](https://developer.android.com/tools/apksigner) ile kendi anahtarınızla imzalayın. Farklı bir imzayla derlenen APK bu depodaki sürümün üzerine yüklenemez.
+
+Yayımlanan APK’nın **imza sertifikası** için SHA-256 parmak izi aşağıdadır. Dosyanın SHA-256 özeti ayrıca sürümdeki `SHA256SUMS.txt` dosyasında bulunur.
+
+```text
+2890ED2C0BB5E173C7F13EA5A156D0A12F42EA0AB00AB926D5791413D3EA61AE
+```
+
+Android SDK Build Tools ile APK’yı ve sertifika geçmişini denetleyebilirsiniz.
+
+```sh
+apksigner verify --verbose --print-certs MirrorLine-Plus-0.9.5-android-arm64.apk
+apksigner lineage --in MirrorLine-Plus-0.9.5-android-arm64.apk --print-certs -v
+```
 
 Windows x64 JDK 17 kurulu ve `JAVA_HOME` tanımlıysa proje kökünde PowerShell ile çalıştırın.
 
