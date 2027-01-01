@@ -81,10 +81,10 @@ class _SplashScreenState extends State<SplashScreen>
                   width: 96,
                   height: 96,
                   decoration: BoxDecoration(
-                    gradient: LinearGradient(
+                    gradient: const LinearGradient(
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
-                      colors: [colorScheme.primary, colorScheme.tertiary],
+                      colors: [Color(0xff51b4ff), Color(0xff0064db)],
                     ),
                     borderRadius: BorderRadius.circular(AppRadius.lg),
                     boxShadow: [
@@ -96,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen>
                     ],
                   ),
                   child: const Icon(
-                    Icons.compare_arrows_rounded,
+                    Icons.filter_none_rounded,
                     color: Colors.white,
                     size: 44,
                   ),

@@ -1,3 +1,5 @@
+import 'package:mirrorline/shared/mobile_components.dart';
+import 'package:mirrorline/shared/widgets/empty_state.dart';
 import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -99,21 +101,59 @@ class _Home extends State<IphoneHome> {
             crossAxisAlignment: CrossAxisAlignment.stretch,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Text(
-                row == null ? 'Yeni SMS' : _title(row),
-                style: Theme.of(ctx).textTheme.headlineSmall?.copyWith(
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-              if (row != null)
-                Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 14),
-                  child: SelectableText(
-                    kind == 1
-                        ? '${row['address'] ?? ''}\n${_detail(row)}'
-                        : row['body'] ?? '',
+              Row(
+                children: [
+                  if (row != null && kind == 2)
+                    PersonBadge(_title(row), size: 38)
+                  else
+                    EventIcon(kind),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      row == null ? 'Yeni SMS' : _title(row),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 21,
+                        letterSpacing: -.4,
+                      ),
+                    ),
                   ),
-                ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              if (row != null) ...[
+                if (kind == 2)
+                  MessageBalloon(
+                    text: row['body'] ?? '',
+                    outgoing: row['direction'] == 'outgoing',
+                    meta: _date(ctx, row['at']),
+                    failed: row['status'] == 'failed',
+                    selectable: true,
+                  )
+                else
+                  Card(
+                    child: Padding(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            _date(ctx, row['at']),
+                            style: Theme.of(ctx).textTheme.bodySmall,
+                          ),
+                          const SizedBox(height: 6),
+                          SelectableText(
+                            kind == 1
+                                ? '${row["address"] ?? ""}\n${_detail(row)}'
+                                : _detail(row),
+                            style: const TextStyle(fontSize: 16),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 16),
+              ],
               if (canReply && phone.online) ...[
                 if (kind == 2)
                   TextField(
@@ -124,17 +164,15 @@ class _Home extends State<IphoneHome> {
                     ),
                   ),
                 const SizedBox(height: 12),
-                TextField(
-                  controller: body,
-                  minLines: 2,
-                  maxLines: 6,
-                  maxLength: kind == 2 ? 1600 : 1000,
-                  decoration: const InputDecoration(hintText: 'Mesaj yaz'),
-                ),
                 ListenableBuilder(
                   listenable: Listenable.merge([body, address, phone]),
-                  builder: (_, _) => FilledButton(
-                    onPressed:
+                  builder: (_, _) => MobileCompose(
+                    controller: body,
+                    hint: 'Mesaj yaz',
+                    enabled: phone.online,
+                    limit: kind == 2 ? 1600 : 1000,
+                    tooltip: kind == 2 ? 'Android üzerinden gönder' : 'Yanıtla',
+                    onSend:
                         phone.online &&
                             body.text.trim().isNotEmpty &&
                             (kind != 2 ||
@@ -150,9 +188,6 @@ class _Home extends State<IphoneHome> {
                             Navigator.pop(ctx);
                           }
                         : null,
-                    child: Text(
-                      kind == 2 ? 'Android üzerinden gönder' : 'Yanıtla',
-                    ),
                   ),
                 ),
               ],
@@ -247,10 +282,12 @@ class _Home extends State<IphoneHome> {
               const SizedBox(height: 18),
             ],
             if (tab == 4) ...[
+              const MobileHeading('Paylaşım izinleri'),
               Card(
                 child: Column(
                   children: [
-                    for (int i = 1; i <= 3; i++)
+                    for (int i = 1; i <= 3; i++) ...[
+                      if (i > 1) const Divider(height: 1, indent: 68),
                       ListTile(
                         leading: EventIcon(i),
                         title: Text(tabNames[i]),
@@ -260,8 +297,14 @@ class _Home extends State<IphoneHome> {
                               : 'Kapalı',
                         ),
                       ),
+                    ],
+                    const Divider(height: 1, indent: 68),
                     ListTile(
-                      leading: const Icon(Icons.mic_none_rounded),
+                      leading: const MobileBadge(
+                        Icons.mic_rounded,
+                        color: Color(0xfff14956),
+                        size: 40,
+                      ),
                       title: const Text('Mikrofonu hazırla'),
                       onTap: () async {
                         final ok = await phone.microphone();
@@ -282,9 +325,10 @@ class _Home extends State<IphoneHome> {
                 ),
               ),
               const SizedBox(height: 16),
+              const MobileHeading('Bağlantı'),
               Card(
                 child: SwitchListTile.adaptive(
-                  secondary: const Icon(Icons.bluetooth_rounded),
+                  secondary: const MobileBadge(Icons.bluetooth_rounded),
                   value: phone.wakeEnabled,
                   onChanged: (enabled) => phone.setWake(enabled),
                   title: const Text('Bluetooth ile uyandır'),
@@ -295,6 +339,7 @@ class _Home extends State<IphoneHome> {
                 padding: EdgeInsets.all(14),
                 child: Text(
                   'Deneysel özelliği Android’de iPhone bağlantısı ekranından da aç. İki cihaz aynı Wi-Fi ağında ve Bluetooth menzilinde kalmalı. Uygulamayı zorla kapatma. Kilitliyken uyarılar gecikebilir veya gelmeyebilir.',
+                  style: TextStyle(fontSize: 14, height: 1.4),
                 ),
               ),
               TextButton(
@@ -305,67 +350,72 @@ class _Home extends State<IphoneHome> {
                 ),
               ),
             ] else if (tab > 0 && phone.access & (1 << (tab - 1)) == 0)
-              const Center(
-                child: Text('Bu kategori için Android’den erişim ver.'),
+              EmptyState(
+                icon: tabIcons[tab],
+                message: 'Bu kategori için Android’den erişim ver.',
               )
             else if (entries.isEmpty)
               Padding(
-                padding: const EdgeInsets.only(top: 72),
-                child: Column(
-                  children: [
-                    Icon(
-                      tabIcons[tab],
-                      size: 46,
-                      color: Theme.of(context).colorScheme.outline,
-                    ),
-                    const SizedBox(height: 14),
-                    Text(
-                      phone.online ? 'Henüz kayıt yok' : 'Bağlantı bekleniyor',
-                      style: Theme.of(context).textTheme.titleMedium,
-                    ),
-                  ],
+                padding: const EdgeInsets.only(top: 42),
+                child: EmptyState(
+                  icon: tabIcons[tab],
+                  message: phone.online
+                      ? 'Henüz kayıt yok'
+                      : 'Bağlantı bekleniyor',
                 ),
               )
-            else ...[
-              if (tab == 0)
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(4, 2, 0, 10),
-                  child: Text(
-                    'Son etkinlikler',
-                    style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
-                  ),
-                ),
-              for (final row in entries)
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Card(
-                    child: ListTile(
-                      onTap: () => showEntry(row),
-                      leading: EventIcon(row['kind']),
-                      title: Text(
-                        _title(row),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w600),
-                      ),
-                      subtitle: Text(
-                        _detail(row),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      trailing: Text(
-                        _date(context, row['at']),
-                        style: Theme.of(context).textTheme.bodySmall,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            else
+              ..._entries(context, entries),
           ],
         ),
       );
     },
   );
+  Iterable<Widget> _entries(BuildContext context, List<Json> rows) sync* {
+    DateTime? previous;
+    final now = DateTime.now();
+    for (final row in rows) {
+      final time = DateTime.fromMillisecondsSinceEpoch(row['at']).toLocal();
+      if (!DateUtils.isSameDay(previous, time)) {
+        if (previous != null) yield const SizedBox(height: 12);
+        final date = DateUtils.isSameDay(time, now)
+            ? 'Bugün'
+            : DateUtils.isSameDay(
+                time,
+                DateTime(now.year, now.month, now.day - 1),
+              )
+            ? 'Dün'
+            : MaterialLocalizations.of(context).formatMediumDate(time);
+        yield MobileHeading(date);
+        previous = time;
+      }
+      final kind = row['kind'] as int;
+      final outgoing = row['direction'] == 'outgoing';
+      yield Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: MobileEntry(
+          kind: kind,
+          title: _title(row),
+          detail: kind == 2 && tab == 2 ? row['body'] ?? '' : _detail(row),
+          time: TimeOfDay.fromDateTime(time).format(context),
+          person: tab == 2,
+          icon: kind == 1
+              ? (outgoing
+                    ? Icons.call_made_rounded
+                    : Icons.call_received_rounded)
+              : kind == 2 && outgoing
+              ? Icons.reply_rounded
+              : null,
+          pending: row['status'] == 'pending',
+          detailColor:
+              const {'failed', 'rejected', 'missed'}.contains(row['status'])
+              ? Theme.of(context).colorScheme.error
+              : null,
+          onTap: () => showEntry(row),
+        ),
+      );
+    }
+  }
 }
 
 String _title(Json row) {
@@ -582,16 +632,23 @@ class _Scan extends State<_Scanner> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(title: const Text('QR Tara')),
-    body: MobileScanner(
-      onDetect: (capture) {
-        final raw = capture.barcodes.firstOrNull?.rawValue;
-        if (!finished && raw != null) {
-          finished = true;
-          Navigator.pop(context, raw);
-        }
-      },
-      errorBuilder: (_, _) =>
-          const Center(child: Text('Ayarlar’dan kamera iznini kontrol et.')),
+    body: Stack(
+      fit: StackFit.expand,
+      children: [
+        MobileScanner(
+          onDetect: (capture) {
+            final raw = capture.barcodes.firstOrNull?.rawValue;
+            if (!finished && raw != null) {
+              finished = true;
+              Navigator.pop(context, raw);
+            }
+          },
+          errorBuilder: (_, _) => const Center(
+            child: Text('Ayarlar’dan kamera iznini kontrol et.'),
+          ),
+        ),
+        const ScanFrame(),
+      ],
     ),
   );
 }
@@ -602,143 +659,328 @@ class _Call extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final answered = phone.callId != null;
+    final compact = MediaQuery.sizeOf(context).height < 670;
+    const soft = Color(0xffcedaee);
+    const green = Color(0xff30bb62);
+    const red = Color(0xffef413c);
+    const glass = Color(0x36ffffff);
+    final size = compact ? 92.0 : 120.0;
     Widget button(
       String label,
       IconData icon,
       Color color,
-      VoidCallback? tap,
-    ) => Column(
+      VoidCallback? tap, {
+      bool active = false,
+      bool small = false,
+    }) => Column(
+      mainAxisSize: MainAxisSize.min,
       children: [
         IconButton.filled(
           tooltip: label,
-          style: IconButton.styleFrom(
-            backgroundColor: color,
-            foregroundColor: Colors.white,
-            minimumSize: const Size.square(60),
-          ),
+          isSelected: active,
           onPressed: tap,
-          icon: Icon(icon, size: 29),
+          style: IconButton.styleFrom(
+            backgroundColor: active ? Colors.white : color,
+            foregroundColor: active ? const Color(0xff101b31) : Colors.white,
+            minimumSize: Size.square(
+              small ? (compact ? 54 : 66) : (compact ? 66 : 78),
+            ),
+          ),
+          icon: Icon(icon, size: small ? 29 : 34),
         ),
-        const SizedBox(height: 7),
-        Text(label, style: const TextStyle(color: Colors.white, fontSize: 13)),
+        const SizedBox(height: 9),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: const TextStyle(
+            color: Colors.white,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+          ),
+        ),
       ],
     );
+    final text = phone.ending
+        ? 'Arama bitiriliyor…'
+        : !phone.live
+        ? 'SIM araması'
+        : phone.muted
+        ? 'Mikrofon kapalı'
+        : phone.speaker
+        ? 'Hoparlör açık'
+        : 'Görüşme sürüyor';
     return Scaffold(
-      body: Container(
+      body: DecoratedBox(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
-            colors: [Color(0xff456481), Color(0xff162747), Color(0xff111522)],
+            colors: [Color(0xff365b8c), Color(0xff233b61), Color(0xff10192e)],
           ),
         ),
         child: SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 28),
-            child: Column(
-              children: [
-                Text(
-                  phone.name,
-                  style: const TextStyle(color: Colors.white70, fontSize: 16),
-                ),
-                const Spacer(),
-                CircleAvatar(
-                  radius: 54,
-                  backgroundColor: Colors.white24,
-                  child: Text(
-                    phone.caller.characters.first,
-                    style: const TextStyle(fontSize: 44, color: Colors.white),
+          child: LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(minHeight: box.maxHeight),
+                child: Padding(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: 18,
+                    vertical: compact ? 16 : 30,
                   ),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  phone.caller,
-                  textAlign: TextAlign.center,
-                  maxLines: 2,
-                  style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                ),
-                Text(
-                  phone.live
-                      ? 'Görüşme sürüyor'
-                      : answered
-                      ? 'Bağlanıyor…'
-                      : 'Gelen arama',
-                  style: const TextStyle(color: Colors.white70, fontSize: 17),
-                ),
-                const Spacer(),
-                if (phone.shared)
-                  const Padding(
-                    padding: EdgeInsets.only(bottom: 18),
-                    child: Text(
-                      'Paylaşımlı ses · Android mikrofonu ve ahizesi açık kalabilir.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.white),
-                    ),
-                  ),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-                  children: [
-                    if (!answered) ...[
-                      button(
-                        'Reddet',
-                        Icons.call_end_rounded,
-                        Colors.red,
-                        phone.reject,
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(
+                        phone.name,
+                        textAlign: TextAlign.center,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 16,
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                        ),
                       ),
-                      button(
-                        'Yanıtla',
-                        Icons.phone_rounded,
-                        Colors.green,
-                        () async {
-                          try {
-                            if (await phone.microphone()) {
-                              await phone.answer();
-                            } else {
-                              throw PlatformException(code: 'mic');
-                            }
-                          } on PlatformException {
-                            if (context.mounted) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(
-                                  content: Text(
-                                    'Mikrofon iznini ve çağrı durumunu kontrol et.',
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        child: Column(
+                          children: [
+                            Text(
+                              text,
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w600,
+                                color: phone.muted
+                                    ? const Color(0xffffcc93)
+                                    : const Color(0xff9cf0d4),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(
+                              phone.caller,
+                              textAlign: TextAlign.center,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontSize: compact ? 29 : 36,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            if (phone.live)
+                              _CallClock(key: ValueKey(phone.callId))
+                            else
+                              Text(
+                                answered ? 'Bağlanıyor…' : 'Gelen arama',
+                                style: const TextStyle(
+                                  color: soft,
+                                  fontSize: 18,
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                      Column(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.all(11),
+                            decoration: const BoxDecoration(
+                              shape: BoxShape.circle,
+                              color: Color(0x12ffffff),
+                            ),
+                            child: Container(
+                              padding: const EdgeInsets.all(9),
+                              decoration: const BoxDecoration(
+                                shape: BoxShape.circle,
+                                color: Color(0x20ffffff),
+                              ),
+                              child: Container(
+                                width: size,
+                                height: size,
+                                alignment: Alignment.center,
+                                decoration: const BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  gradient: LinearGradient(
+                                    begin: Alignment.topLeft,
+                                    end: Alignment.bottomRight,
+                                    colors: [
+                                      Color(0xff91baff),
+                                      Color(0xff466fbe),
+                                    ],
                                   ),
                                 ),
-                              );
-                            }
-                          }
-                        },
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(
+                                    RegExp(r'^[+0-9]').hasMatch(phone.caller)
+                                        ? '#'
+                                        : phone.caller.characters.first
+                                              .toUpperCase(),
+                                    style: TextStyle(
+                                      fontSize: compact ? 38 : 55,
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 14),
+                          Text(
+                            phone.shared
+                                ? 'Android mikrofonu ve ahizesi açık kalabilir'
+                                : phone.live
+                                ? 'Wi-Fi üzerinden yönlendirildi'
+                                : 'Wi-Fi üzerinden',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 14,
+                              color: phone.shared
+                                  ? const Color(0xffffcc93)
+                                  : soft,
+                            ),
+                          ),
+                        ],
                       ),
-                    ] else ...[
-                      button(
-                        phone.muted ? 'Sesi aç' : 'Sessize al',
-                        phone.muted ? Icons.mic_off : Icons.mic,
-                        phone.muted ? Colors.blue : Colors.white24,
-                        phone.toggleMute,
-                      ),
-                      button(
-                        'Hoparlör',
-                        Icons.volume_up_rounded,
-                        phone.speaker ? Colors.blue : Colors.white24,
-                        phone.toggleSpeaker,
-                      ),
-                      button(
-                        'Kapat',
-                        Icons.call_end_rounded,
-                        Colors.red,
-                        phone.ending ? null : phone.hangup,
+                      Padding(
+                        padding: const EdgeInsets.only(top: 24),
+                        child: Column(
+                          children: [
+                            if (!answered)
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: button(
+                                      'Reddet',
+                                      Icons.call_end_rounded,
+                                      red,
+                                      phone.reject,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: button(
+                                      'Yanıtla',
+                                      Icons.phone_rounded,
+                                      green,
+                                      () async {
+                                        try {
+                                          if (await phone.microphone()) {
+                                            await phone.answer();
+                                          } else {
+                                            throw PlatformException(
+                                              code: 'mic',
+                                            );
+                                          }
+                                        } on PlatformException {
+                                          if (context.mounted) {
+                                            ScaffoldMessenger.of(
+                                              context,
+                                            ).showSnackBar(
+                                              const SnackBar(
+                                                content: Text(
+                                                  'Mikrofon iznini ve çağrı durumunu kontrol et.',
+                                                ),
+                                              ),
+                                            );
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ],
+                              )
+                            else ...[
+                              Row(
+                                children: [
+                                  Expanded(
+                                    child: button(
+                                      phone.muted
+                                          ? 'Mikrofonu aç'
+                                          : 'Sessize al',
+                                      phone.muted
+                                          ? Icons.mic_off_rounded
+                                          : Icons.mic_rounded,
+                                      glass,
+                                      phone.ending ? null : phone.toggleMute,
+                                      active: phone.muted,
+                                      small: true,
+                                    ),
+                                  ),
+                                  Expanded(
+                                    child: button(
+                                      phone.speaker
+                                          ? 'Ahizeye geç'
+                                          : 'Hoparlör',
+                                      Icons.volume_up_rounded,
+                                      glass,
+                                      phone.ending ? null : phone.toggleSpeaker,
+                                      active: phone.speaker,
+                                      small: true,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: compact ? 12 : 32),
+                              button(
+                                'Aramayı bitir',
+                                Icons.call_end_rounded,
+                                red,
+                                phone.ending ? null : phone.hangup,
+                              ),
+                            ],
+                          ],
+                        ),
                       ),
                     ],
-                  ],
+                  ),
                 ),
-              ],
+              ),
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+class _CallClock extends StatefulWidget {
+  const _CallClock({super.key});
+  @override
+  State<_CallClock> createState() => _CallClockState();
+}
+
+class _CallClockState extends State<_CallClock> {
+  late final Timer timer;
+  @override
+  void initState() {
+    super.initState();
+    timer = Timer.periodic(const Duration(seconds: 1), (_) => setState(() {}));
+  }
+
+  @override
+  void dispose() {
+    timer.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = timer.tick;
+    String part(int value) => value.toString().padLeft(2, '0');
+    return Text(
+      [
+        if (seconds >= 3600) part(seconds ~/ 3600),
+        part(seconds ~/ 60 % 60),
+        part(seconds % 60),
+      ].join(':'),
+      style: const TextStyle(
+        fontSize: 18,
+        color: Color(0xffcedaee),
+        fontFeatures: [FontFeature.tabularFigures()],
       ),
     );
   }

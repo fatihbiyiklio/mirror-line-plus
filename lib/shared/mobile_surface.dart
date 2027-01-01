@@ -50,12 +50,17 @@ class MobileSurface extends StatelessWidget {
       appBar: AppBar(
         toolbarHeight: 70,
         titleSpacing: 20,
-        title: Text(
-          labels[index],
-          style: const TextStyle(
-            fontSize: 32,
-            fontWeight: FontWeight.w800,
-            letterSpacing: -1.1,
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(
+            labels[index],
+            style: const TextStyle(
+              fontSize: 32,
+              fontWeight: FontWeight.w800,
+              letterSpacing: -1.1,
+            ),
+            maxLines: 1,
           ),
         ),
         actions: [
@@ -88,7 +93,8 @@ class MobileSurface extends StatelessWidget {
                           : colors.onSurfaceVariant,
                     ),
                     if (status != null &&
-                        MediaQuery.sizeOf(context).width > 355 &&
+                        MediaQuery.sizeOf(context).width >
+                            (action != null ? 399 : 359) &&
                         MediaQuery.textScalerOf(context).scale(1) < 1.3) ...[
                       const SizedBox(width: 5),
                       Text(
@@ -158,13 +164,19 @@ class MobileSurface extends StatelessWidget {
                                   curve: Curves.easeOut,
                                   decoration: BoxDecoration(
                                     color: index == i
-                                        ? colors.onSurface.withValues(
-                                            alpha: 0.075,
+                                        ? colors.primary.withValues(
+                                            alpha: dark ? 0.20 : 0.10,
                                           )
                                         : Colors.transparent,
                                     borderRadius: BorderRadius.circular(32),
                                   ),
-                                  height: 55,
+                                  height:
+                                      MediaQuery.textScalerOf(
+                                            context,
+                                          ).scale(11) >
+                                          15
+                                      ? 62
+                                      : 55,
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 3,
                                   ),

@@ -316,7 +316,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get rolePrompt => 'Bu telefon hangi rolde çalışsın?';
 
   @override
-  String get roleHint => 'Rolü daha sonra ayarlardan değiştirebilirsiniz.';
+  String get roleHint => 'Rolü daha sonra Ayarlar’dan değiştirebilirsin.';
 
   @override
   String get roleMain => 'SIM’siz telefon';

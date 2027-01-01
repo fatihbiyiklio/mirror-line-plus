@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -77,7 +78,7 @@ class _TestRunTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
+
     final statusColors = theme.status;
     final l = AppLocalizations.of(context);
 
@@ -95,48 +96,19 @@ class _TestRunTile extends StatelessWidget {
         label = l.runTestsNotificationType;
     }
 
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(icon, color: colorScheme.primary, size: 20),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    label,
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _formatTime(record.timestamp),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            Text(
-              record.delivered ? l.runTestsSent : l.runTestsQueued,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w600,
-                color: record.delivered
-                    ? statusColors.success
-                    : statusColors.warning,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return MobileEntry(
+      kind: record.type == TestEventType.call
+          ? 1
+          : record.type == TestEventType.sms
+          ? 2
+          : 3,
+      icon: icon,
+      title: label,
+      time: _formatTime(record.timestamp),
+      detail: record.delivered ? l.runTestsSent : l.runTestsQueued,
+      detailColor: record.delivered
+          ? statusColors.success
+          : statusColors.warning,
     );
   }
 

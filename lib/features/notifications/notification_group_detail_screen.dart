@@ -1,8 +1,8 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
-import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/connection/live_controls.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
@@ -109,111 +109,36 @@ class _NotificationDetailTile extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final subtitle = (event.title.isNotEmpty && event.title != event.appName)
         ? '${event.title}: ${event.text}'
         : event.text;
 
-    final tile = Card(
-      color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.4)
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(
-              Icons.notifications_rounded,
-              color: colorScheme.onSurfaceVariant,
-              size: 20,
+    return MobileEntry(
+      kind: 3,
+      title: _formatFullTime(event.timestamp, context),
+      detail: subtitle,
+      expanded: true,
+      selected: isSelected,
+      selecting: isSelecting,
+      onTap: isSelecting ? onTapSelect : null,
+      action: replyToken == null
+          ? null
+          : TextButton.icon(
+              onPressed: () => _reply(context, ref, replyToken!),
+              icon: const Icon(Icons.reply_rounded),
+              label: Text(AppLocalizations.of(context).liveReply),
             ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _formatFullTime(event.timestamp, context),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  if (subtitle.isNotEmpty) ...[
-                    const SizedBox(height: 2),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ),
-            if (!isSelecting && replyToken != null)
-              IconButton.filledTonal(
-                tooltip: AppLocalizations.of(context).liveReply,
-                icon: const Icon(Icons.reply_rounded),
-                onPressed: () => _reply(context, ref, replyToken!),
-              ),
-            if (isSelecting)
-              Icon(
-                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: isSelected ? colorScheme.primary : colorScheme.outline,
-              ),
-          ],
-        ),
-      ),
-    );
-
-    if (!isSelecting) return tile;
-    return GestureDetector(
-      onTap: onTapSelect,
-      behavior: HitTestBehavior.opaque,
-      child: tile,
     );
   }
 
   Future<void> _reply(BuildContext context, WidgetRef ref, String token) async {
     final l = AppLocalizations.of(context);
-    var draft = '';
-    final text = await showDialog<String>(
+    final text = await showModalBottomSheet<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        scrollable: true,
-        title: Text(event.title.isEmpty ? event.displayName : event.title),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(event.text, maxLines: 4, overflow: TextOverflow.ellipsis),
-            const SizedBox(height: 14),
-            TextField(
-              autofocus: true,
-              minLines: 1,
-              maxLines: 5,
-              maxLength: 2000,
-              decoration: InputDecoration(hintText: l.smsReplyHint),
-              onChanged: (value) => draft = value,
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx),
-            child: Text(l.commonCancel),
-          ),
-          FilledButton.icon(
-            icon: const Icon(Icons.send_rounded),
-            label: Text(l.liveSend),
-            onPressed: () {
-              if (draft.trim().isNotEmpty) Navigator.pop(ctx, draft.trim());
-            },
-          ),
-        ],
-      ),
+      isScrollControlled: true,
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (ctx) => _ReplySheet(event),
     );
     if (text == null || !context.mounted) return;
     final messenger = ScaffoldMessenger.of(context);
@@ -236,5 +161,63 @@ class _NotificationDetailTile extends ConsumerWidget {
     final l = AppLocalizations.of(context);
     if (sameDay) return '${l.commonToday} $hh:$mm';
     return '${time.day.toString().padLeft(2, '0')}.${time.month.toString().padLeft(2, '0')}.${time.year} $hh:$mm';
+  }
+}
+
+class _ReplySheet extends StatefulWidget {
+  const _ReplySheet(this.event);
+  final NotificationEvent event;
+  @override
+  State<_ReplySheet> createState() => _ReplySheetState();
+}
+
+class _ReplySheetState extends State<_ReplySheet> {
+  final input = TextEditingController();
+  @override
+  void dispose() {
+    input.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final event = widget.event;
+    final l = AppLocalizations.of(context);
+    return AnimatedPadding(
+      duration: const Duration(milliseconds: 150),
+      padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(22, 4, 22, 30),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            MobileEntry(
+              kind: 3,
+              title: event.title.isEmpty ? event.displayName : event.title,
+              detail: event.text,
+              expanded: true,
+            ),
+            const SizedBox(height: 16),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: input,
+              builder: (context, value, _) => MobileCompose(
+                controller: input,
+                hint: l.smsReplyHint,
+                limit: 2000,
+                tooltip: l.liveSend,
+                onSend: value.text.trim().isEmpty
+                    ? null
+                    : () => Navigator.pop(context, value.text.trim()),
+              ),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: Text(l.commonCancel),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }

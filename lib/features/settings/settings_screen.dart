@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/features/settings/iphone_pairing.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
@@ -78,24 +79,8 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
         .valueOrNull;
 
     return ListView(
-      padding: const EdgeInsets.all(AppSpacing.md),
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 32),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.fact_check_outlined),
-            title: Text(AppLocalizations.of(context).setupHeader),
-            trailing: const Icon(Icons.chevron_right_rounded),
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(
-                builder: (_) => peer == null
-                    ? const RoleSelectionScreen()
-                    : SetupScreen(role: peer.role),
-              ),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
         _ThisDeviceSection(
           peer: peer,
           selfDeviceName: _selfDeviceName,
@@ -103,27 +88,65 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           localPairingIdentity: localPairingIdentity,
           localIp: status.localIp,
         ),
-        if (peer?.role == 'source') ...[
-          const SizedBox(height: AppSpacing.md),
-          Card(
-            child: ListTile(
-              leading: const Icon(Icons.phone_iphone_rounded),
-              title: const Text('iPhone bağlantısı'),
-              subtitle: const Text('iPhone eşleştir veya yönet'),
-              trailing: const Icon(Icons.chevron_right_rounded),
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(
-                  builder: (_) => IphonePairing(
-                    refreshSource: ref
-                        .read(connectionFacadeProvider.notifier)
-                        .refresh,
+        const SizedBox(height: 14),
+        Card(
+          child: Column(
+            children: [
+              ListTile(
+                leading: const MobileBadge(
+                  Icons.fact_check_outlined,
+                  color: Color(0xff687de8),
+                ),
+                title: Text(AppLocalizations.of(context).setupHeader),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => peer == null
+                        ? const RoleSelectionScreen()
+                        : SetupScreen(role: peer.role),
                   ),
                 ),
               ),
-            ),
+              if (peer?.role == 'source') ...[
+                const Divider(height: 1, indent: 60),
+                ListTile(
+                  leading: const MobileBadge(Icons.phone_iphone_rounded),
+                  title: const Text('iPhone bağlantısı'),
+                  subtitle: const Text('iPhone eşleştir veya yönet'),
+                  trailing: const Icon(Icons.chevron_right_rounded),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => IphonePairing(
+                        refreshSource: ref
+                            .read(connectionFacadeProvider.notifier)
+                            .refresh,
+                      ),
+                    ),
+                  ),
+                ),
+                if (peer!.publicKey.isNotEmpty) ...[
+                  const Divider(height: 1, indent: 60),
+                  ListTile(
+                    leading: const MobileBadge(
+                      Icons.desktop_windows_rounded,
+                      color: Color(0xff009aba),
+                    ),
+                    title: const Text('Windows bağlantısı'),
+                    subtitle: const Text('Bilgisayarı eşleştir veya yönet'),
+                    trailing: const Icon(Icons.chevron_right_rounded),
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const DesktopPairing()),
+                    ),
+                  ),
+                ],
+              ],
+            ],
           ),
-        ],
+        ),
+
         if (peer != null && peer.publicKey.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
           _PairedDeviceSection(
@@ -132,25 +155,6 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             isConnecting: isConnecting,
             onForceConnect: () => _showForceConnectDialog(context, ref),
           ),
-          if (peer.role == 'source') ...[
-            const SizedBox(height: AppSpacing.lg),
-            const _SectionTitle(
-              icon: Icons.desktop_windows_rounded,
-              title: 'Windows bağlantısı',
-            ),
-            _SectionCard(
-              padding: EdgeInsets.zero,
-              child: ListTile(
-                title: const Text('Bilgisayarı eşleştir veya yönet'),
-                subtitle: const Text('Aramalar, SMS ve bildirimler'),
-                trailing: const Icon(Icons.chevron_right_rounded),
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const DesktopPairing()),
-                ),
-              ),
-            ),
-          ],
         ],
         const SizedBox(height: AppSpacing.lg),
         _PhoneControls(peer: peer),
@@ -264,22 +268,7 @@ class _SectionTitle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-      child: Row(
-        children: [
-          Icon(icon, size: 18, color: theme.colorScheme.primary),
-          const SizedBox(width: AppSpacing.sm),
-          Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-        ],
-      ),
-    );
+    return MobileHeading(title, icon: icon);
   }
 }
 
@@ -344,7 +333,11 @@ class _InfoRow extends StatelessWidget {
         : value;
     final valueWidget = SelectableText(
       displayed,
-      style: TextStyle(fontSize: 14, color: colorScheme.onSurface),
+      style: TextStyle(
+        fontSize: 15,
+        color: colorScheme.onSurface,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
     );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -352,11 +345,10 @@ class _InfoRow extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            label.toUpperCase(),
+            label,
             style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w700,
-              letterSpacing: 0.4,
+              fontSize: 13,
+              fontWeight: FontWeight.w500,
               color: colorScheme.onSurfaceVariant,
             ),
           ),
@@ -424,11 +416,7 @@ Widget _avatar(
   required Color color,
   required Color background,
 }) {
-  return CircleAvatar(
-    radius: 22,
-    backgroundColor: background,
-    child: Icon(icon, color: color),
-  );
+  return MobileBadge(icon, size: 42, color: color);
 }
 
 // =====================================================================
@@ -503,7 +491,10 @@ class _ThisDeviceSection extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(height: AppSpacing.md),
+                    const Padding(
+                      padding: EdgeInsets.only(top: 14, bottom: 6),
+                      child: Divider(height: 1),
+                    ),
                     _InfoRow(
                       label: l.settingsIpLabel,
                       value: localIp ?? peer!.ip,
@@ -581,14 +572,18 @@ class _PairedDeviceSection extends StatelessWidget {
                       ),
                     ),
                   ),
-                  _connectionStatusChip(
-                    context,
-                    isConnected: isConnected,
-                    isConnecting: isConnecting,
-                  ),
                 ],
               ),
-              const SizedBox(height: AppSpacing.md),
+              const SizedBox(height: 12),
+              _connectionStatusChip(
+                context,
+                isConnected: isConnected,
+                isConnecting: isConnecting,
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(vertical: 10),
+                child: Divider(height: 1),
+              ),
               _InfoRow(
                 label: l.settingsIpLabel,
                 value: '${peer.ip}:${peer.port}',
@@ -843,7 +838,14 @@ class _PhoneControls extends ConsumerWidget {
     }
 
     Widget sound(IconData icon, String title, String type) => ListTile(
-      leading: Icon(icon),
+      leading: MobileBadge(
+        icon,
+        color: switch (type) {
+          'call' => const Color(0xff007aff),
+          'sms' => const Color(0xff22af58),
+          _ => const Color(0xfff58b16),
+        },
+      ),
       title: Text(title),
       trailing: const Icon(Icons.chevron_right_rounded),
       onTap: () async {
@@ -899,7 +901,10 @@ class _PhoneControls extends ConsumerWidget {
               ],
               if (!source) ...[
                 ListTile(
-                  leading: const Icon(Icons.mic_rounded),
+                  leading: const MobileBadge(
+                    Icons.mic_rounded,
+                    color: Color(0xfff14956),
+                  ),
                   title: Text(l.voicePrepare),
                   subtitle: Text(l.liveAudioInfo),
                   onTap: () async {
@@ -915,7 +920,7 @@ class _PhoneControls extends ConsumerWidget {
                   },
                 ),
                 ListTile(
-                  leading: const Icon(Icons.fullscreen_rounded),
+                  leading: const MobileBadge(Icons.fullscreen_rounded),
                   title: Text(l.voiceFullScreen),
                   subtitle: Text(l.voiceFullScreenHint),
                   trailing: const Icon(Icons.open_in_new_rounded),
@@ -942,7 +947,10 @@ class _PhoneControls extends ConsumerWidget {
                 ),
               ],
               ListTile(
-                leading: const Icon(Icons.phone_in_talk_outlined),
+                leading: const MobileBadge(
+                  Icons.phone_in_talk_outlined,
+                  color: Color(0xff23ad54),
+                ),
                 title: Text(l.liveWa),
                 trailing: const Icon(Icons.info_outline),
                 onTap: () => showDialog<void>(
@@ -989,29 +997,42 @@ class _SystemSection extends ConsumerWidget {
           child: Column(
             children: [
               ListTile(
-                leading: const Icon(Icons.language_rounded),
+                leading: const MobileBadge(
+                  Icons.language_rounded,
+                  color: Color(0xff007aff),
+                ),
                 title: Text(l.settingsLanguage),
-                trailing: DropdownButton<Locale?>(
-                  value: ref.watch(localeProvider),
-                  items: [
-                    DropdownMenuItem<Locale?>(
-                      value: null,
-                      child: Text(l.settingsLanguageSystem),
-                    ),
-                    ...LocaleNotifier.supportedLocales.map(
-                      (loc) => DropdownMenuItem<Locale?>(
-                        value: loc,
-                        child: Text(_localeDisplayName(loc)),
+                trailing: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.sizeOf(context).width * .34,
+                  ),
+                  child: DropdownButton<Locale?>(
+                    isExpanded: true,
+                    underline: const SizedBox.shrink(),
+                    value: ref.watch(localeProvider),
+                    items: [
+                      DropdownMenuItem<Locale?>(
+                        value: null,
+                        child: Text(l.settingsLanguageSystem),
                       ),
-                    ),
-                  ],
-                  onChanged: (loc) =>
-                      ref.read(localeProvider.notifier).set(loc),
+                      ...LocaleNotifier.supportedLocales.map(
+                        (loc) => DropdownMenuItem<Locale?>(
+                          value: loc,
+                          child: Text(_localeDisplayName(loc)),
+                        ),
+                      ),
+                    ],
+                    onChanged: (loc) =>
+                        ref.read(localeProvider.notifier).set(loc),
+                  ),
                 ),
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.battery_charging_full_rounded),
+                leading: const MobileBadge(
+                  Icons.battery_charging_full_rounded,
+                  color: Color(0xff22ad53),
+                ),
                 title: Text(l.settingsRemoveBatteryOpt),
                 subtitle: Text(l.settingsRemoveBatteryOptDesc),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1024,9 +1045,12 @@ class _SystemSection extends ConsumerWidget {
                   }
                 },
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.notifications_active_rounded),
+                leading: const MobileBadge(
+                  Icons.notifications_active_rounded,
+                  color: Color(0xffff4c42),
+                ),
                 title: Text(l.settingsNotifAccess),
                 subtitle: Text(l.settingsNotifAccessDesc),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1034,9 +1058,12 @@ class _SystemSection extends ConsumerWidget {
                   await TelephonyChannel.openNotificationListenerSettings();
                 },
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.apps_rounded),
+                leading: const MobileBadge(
+                  Icons.apps_rounded,
+                  color: Color(0xff6864dd),
+                ),
                 title: Text(l.settingsWatchedApps),
                 subtitle: Text(l.settingsWatchedAppsDesc),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1049,9 +1076,12 @@ class _SystemSection extends ConsumerWidget {
                   );
                 },
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.bug_report_rounded),
+                leading: const MobileBadge(
+                  Icons.bug_report_rounded,
+                  color: Color(0xff81818a),
+                ),
                 title: Text(l.settingsRunTests),
                 subtitle: Text(l.settingsRunTestsDesc),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1064,9 +1094,12 @@ class _SystemSection extends ConsumerWidget {
                   );
                 },
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.shield_outlined),
+                leading: const MobileBadge(
+                  Icons.shield_outlined,
+                  color: Color(0xff24a5d8),
+                ),
                 title: Text(l.settingsKeepPermissions),
                 subtitle: Text(l.settingsKeepPermissionsDesc),
                 trailing: const Icon(Icons.chevron_right_rounded),
@@ -1074,9 +1107,12 @@ class _SystemSection extends ConsumerWidget {
                   await PermissionService.openAppInfoSettings();
                 },
               ),
-              const Divider(height: 1, indent: 16, endIndent: 16),
+              const Divider(height: 1, indent: 60),
               ListTile(
-                leading: const Icon(Icons.rocket_launch_rounded),
+                leading: const MobileBadge(
+                  Icons.rocket_launch_rounded,
+                  color: Color(0xffff8c00),
+                ),
                 title: Text(l.settingsAutoStart),
                 subtitle: Text(
                   hasKnownAutoStartScreen
@@ -1089,9 +1125,12 @@ class _SystemSection extends ConsumerWidget {
                 },
               ),
               if (hasKnownBatterySaverScreen) ...[
-                const Divider(height: 1, indent: 16, endIndent: 16),
+                const Divider(height: 1, indent: 60),
                 ListTile(
-                  leading: const Icon(Icons.battery_saver_rounded),
+                  leading: const MobileBadge(
+                    Icons.battery_saver_rounded,
+                    color: Color(0xff24aa59),
+                  ),
                   title: Text(l.settingsBatterySaver),
                   subtitle: Text(l.settingsBatterySaverDesc),
                   trailing: const Icon(Icons.chevron_right_rounded),

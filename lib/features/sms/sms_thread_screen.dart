@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -110,7 +111,21 @@ class _SmsThreadScreenState extends ConsumerState<SmsThreadScreen> {
         .firstWhere((name) => name.isNotEmpty, orElse: () => widget.address);
 
     return Scaffold(
-      appBar: AppBar(title: Text(displayName)),
+      appBar: AppBar(
+        title: Row(
+          children: [
+            PersonBadge(displayName, size: 34),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                displayName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ],
+        ),
+      ),
       body: Column(
         children: [
           Expanded(
@@ -182,48 +197,20 @@ class _ComposeBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colorScheme = Theme.of(context).colorScheme;
     final l = AppLocalizations.of(context);
     return SafeArea(
       top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.sm,
-          AppSpacing.md,
-          AppSpacing.sm,
-        ),
-        decoration: BoxDecoration(
-          color: colorScheme.surface,
-          border: Border(
-            top: BorderSide(
-              color: colorScheme.outlineVariant.withValues(alpha: 0.5),
-            ),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 10),
+        child: ValueListenableBuilder<TextEditingValue>(
+          valueListenable: controller,
+          builder: (context, value, _) => MobileCompose(
+            controller: controller,
+            enabled: enabled,
+            hint: enabled ? l.smsReplyHint : l.connStatusDisconnected,
+            tooltip: enabled ? l.liveSend : l.connStatusDisconnected,
+            onSend: enabled && value.text.trim().isNotEmpty ? onSend : null,
           ),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: TextField(
-                controller: controller,
-                enabled: enabled,
-                minLines: 1,
-                maxLines: 4,
-                textInputAction: TextInputAction.send,
-                onSubmitted: enabled ? (_) => onSend() : null,
-                decoration: InputDecoration(
-                  hintText: enabled ? l.smsReplyHint : l.connStatusDisconnected,
-                ),
-              ),
-            ),
-            const SizedBox(width: AppSpacing.sm),
-            IconButton.filled(
-              icon: const Icon(Icons.send_rounded),
-              onPressed: enabled ? onSend : null,
-              tooltip: enabled ? null : l.connStatusDisconnected,
-            ),
-          ],
         ),
       ),
     );

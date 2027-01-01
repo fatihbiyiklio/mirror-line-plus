@@ -129,31 +129,74 @@ extension AppThemeX on ThemeData {
 
 ThemeData buildMirrorLineTheme(Brightness brightness) {
   final isDark = brightness == Brightness.dark;
-  final colorScheme = ColorScheme.fromSeed(
-    seedColor: _seedColor,
-    brightness: brightness,
-  ).copyWith(
-    surface: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
-    surfaceContainerHigh: isDark ? const Color(0xFF1C1C1E) : Colors.white,
-    primary: isDark ? const Color(0xFF64B4FF) : const Color(0xFF0069DF),
-    onPrimary: isDark ? Colors.black : Colors.white,
-    onSurface: isDark ? Colors.white : const Color(0xFF121215),
-    onSurfaceVariant: isDark ? const Color(0xFFB3B3BC) : const Color(0xFF64646F),
-  );
+  final colorScheme =
+      ColorScheme.fromSeed(
+        seedColor: _seedColor,
+        brightness: brightness,
+      ).copyWith(
+        surface: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+        surfaceContainerHigh: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+        surfaceContainer: isDark
+            ? const Color(0xff161618)
+            : const Color(0xffededf2),
+        surfaceContainerHighest: isDark
+            ? const Color(0xff303033)
+            : const Color(0xffe7e8ee),
+        outlineVariant: isDark
+            ? const Color(0xff47474b)
+            : const Color(0xffd5d6dc),
+        primaryContainer: isDark
+            ? const Color(0xff102f53)
+            : const Color(0xffdfedff),
+        onPrimaryContainer: isDark
+            ? const Color(0xffb9d9ff)
+            : const Color(0xff004b9f),
+        error: isDark ? const Color(0xffff776d) : const Color(0xffc72821),
+        primary: isDark ? const Color(0xFF64B4FF) : const Color(0xFF0069DF),
+        onPrimary: isDark ? Colors.black : Colors.white,
+        onSurface: isDark ? Colors.white : const Color(0xFF121215),
+        onSurfaceVariant: isDark
+            ? const Color(0xFFB3B3BC)
+            : const Color(0xFF64646F),
+      );
 
+  final type = ThemeData(brightness: brightness).textTheme;
   return ThemeData(
     useMaterial3: true,
     brightness: brightness,
     colorScheme: colorScheme,
     scaffoldBackgroundColor: colorScheme.surface,
     extensions: [isDark ? AppStatusColors.dark : AppStatusColors.light],
+    bottomSheetTheme: BottomSheetThemeData(
+      backgroundColor: colorScheme.surface,
+      modalBackgroundColor: colorScheme.surface,
+      dragHandleColor: colorScheme.outlineVariant,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+    ),
+    switchTheme: SwitchThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled) ? null : Colors.white,
+      ),
+      trackOutlineColor: const WidgetStatePropertyAll(Colors.transparent),
+      trackColor: WidgetStateProperty.resolveWith(
+        (s) => s.contains(WidgetState.disabled)
+            ? null
+            : s.contains(WidgetState.selected)
+            ? const Color(0xff23b955)
+            : isDark
+            ? const Color(0xff47474b)
+            : const Color(0xffc5c6cc),
+      ),
+    ),
     appBarTheme: AppBarTheme(
       backgroundColor: colorScheme.surface,
       foregroundColor: colorScheme.onSurface,
       elevation: 0,
-      scrolledUnderElevation: 2,
+      scrolledUnderElevation: 0,
       centerTitle: false,
-      titleTextStyle: TextStyle(
+      titleTextStyle: type.titleLarge!.copyWith(
         fontSize: 20,
         fontWeight: FontWeight.w700,
         color: colorScheme.onSurface,
@@ -164,6 +207,7 @@ ThemeData buildMirrorLineTheme(Brightness brightness) {
       elevation: 0,
       color: colorScheme.surfaceContainerHigh,
       margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
@@ -188,17 +232,17 @@ ThemeData buildMirrorLineTheme(Brightness brightness) {
       style: FilledButton.styleFrom(
         shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: type.labelLarge!.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
+        shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
-        side: BorderSide(color: colorScheme.outlineVariant),
+        textStyle: type.labelLarge!.copyWith(fontWeight: FontWeight.w600),
+        side: BorderSide.none,
+        backgroundColor: colorScheme.primaryContainer,
+        foregroundColor: colorScheme.onPrimaryContainer,
       ),
     ),
     textButtonTheme: TextButtonThemeData(
@@ -206,11 +250,25 @@ ThemeData buildMirrorLineTheme(Brightness brightness) {
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(AppRadius.sm),
         ),
-        textStyle: const TextStyle(fontWeight: FontWeight.w600),
+        textStyle: type.labelLarge!.copyWith(fontWeight: FontWeight.w600),
       ),
     ),
     listTileTheme: ListTileThemeData(
       iconColor: colorScheme.onSurfaceVariant,
+      horizontalTitleGap: 12,
+      minLeadingWidth: 32,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+      titleTextStyle: type.bodyLarge!.copyWith(
+        color: colorScheme.onSurface,
+        fontSize: 16,
+        fontWeight: FontWeight.w500,
+        letterSpacing: -.2,
+      ),
+      subtitleTextStyle: type.bodyMedium!.copyWith(
+        color: colorScheme.onSurfaceVariant,
+        fontSize: 14,
+        height: 1.32,
+      ),
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.sm),
       ),

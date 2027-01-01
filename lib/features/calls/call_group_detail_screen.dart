@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,60 +118,17 @@ class _CallDetailTile extends StatelessWidget {
       _ => colorScheme.onSurfaceVariant,
     };
 
-    final tile = Card(
-      color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.4)
-          : null,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-        child: Row(
-          children: [
-            Icon(
-              event.direction == 'incoming'
-                  ? Icons.call_received_rounded
-                  : Icons.call_made_rounded,
-              color: statusColor,
-              size: 20,
-            ),
-            const SizedBox(width: AppSpacing.md),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    _formatFullTime(event.timestamp, context),
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: 14,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    event.statusLabel(l),
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: statusColor,
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (isSelecting)
-              Icon(
-                isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
-                color: isSelected ? colorScheme.primary : colorScheme.outline,
-              ),
-          ],
-        ),
-      ),
-    );
-
-    if (!isSelecting) return tile;
-    return GestureDetector(
-      onTap: onTapSelect,
-      behavior: HitTestBehavior.opaque,
-      child: tile,
+    return MobileEntry(
+      kind: 1,
+      title: _formatFullTime(event.timestamp, context),
+      detail: event.statusLabel(l),
+      detailColor: statusColor,
+      icon: event.direction == 'incoming'
+          ? Icons.call_received_rounded
+          : Icons.call_made_rounded,
+      onTap: isSelecting ? onTapSelect : null,
+      selected: isSelected,
+      selecting: isSelecting,
     );
   }
 

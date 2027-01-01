@@ -1,3 +1,5 @@
+import 'package:mirrorline/shared/mobile_components.dart';
+import 'package:mirrorline/shared/mobile_surface.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -117,17 +119,33 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
       child: Scaffold(
         appBar: AppBar(
           title: Text(l.pairingTitle),
-          bottom: TabBar(
-            tabs: [
-              Tab(
-                text: l.pairingShowQr,
-                icon: const Icon(Icons.qr_code_rounded),
+          bottom: PreferredSize(
+            preferredSize: const Size.fromHeight(58),
+            child: Container(
+              margin: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surfaceContainerHighest,
+                borderRadius: BorderRadius.circular(16),
               ),
-              Tab(
-                text: l.pairingScanQr,
-                icon: const Icon(Icons.qr_code_scanner_rounded),
+              child: TabBar(
+                dividerHeight: 0,
+                indicatorSize: TabBarIndicatorSize.tab,
+                indicator: BoxDecoration(
+                  color: Theme.of(context).colorScheme.surfaceContainerHigh,
+                  borderRadius: BorderRadius.circular(13),
+                ),
+                labelColor: Theme.of(context).colorScheme.onSurface,
+                labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                unselectedLabelColor: Theme.of(
+                  context,
+                ).colorScheme.onSurfaceVariant,
+                tabs: [
+                  Tab(text: l.pairingShowQr, height: 38),
+                  Tab(text: l.pairingScanQr, height: 38),
+                ],
               ),
-            ],
+            ),
           ),
         ),
         body: TabBarView(
@@ -208,6 +226,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
             const SizedBox(height: AppSpacing.sm),
             Text(
               l.pairingOtherScanHint,
+              textAlign: TextAlign.center,
               style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
             ),
             if (pairingState.isShowingRequest) ...[
@@ -398,35 +417,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
               }
             },
           ),
-          ColorFiltered(
-            colorFilter: ColorFilter.mode(
-              Colors.black.withValues(alpha: 0.4),
-              BlendMode.srcOut,
-            ),
-            child: Stack(
-              children: [
-                Container(
-                  decoration: const BoxDecoration(color: Colors.transparent),
-                ),
-                Center(
-                  child: Container(height: 250, width: 250, color: Colors.red),
-                ),
-              ],
-            ),
-          ),
-          Center(
-            child: Container(
-              height: 250,
-              width: 250,
-              decoration: BoxDecoration(
-                border: Border.all(
-                  color: Theme.of(context).colorScheme.primary,
-                  width: 3,
-                ),
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
-          ),
+          const ScanFrame(),
           Positioned(
             bottom: 32,
             left: 0,
@@ -444,33 +435,26 @@ class _PairingScreenState extends ConsumerState<PairingScreen>
     }
 
     return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Container(
-            width: 88,
-            height: 88,
-            decoration: BoxDecoration(
-              color: Theme.of(
-                context,
-              ).colorScheme.primaryContainer.withValues(alpha: 0.5),
-              shape: BoxShape.circle,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const PhoneArt(),
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              l.pairingScanPrompt,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w500),
             ),
-            child: Icon(
-              Icons.qr_code_scanner_rounded,
-              size: 36,
-              color: Theme.of(context).colorScheme.primary,
+            const SizedBox(height: AppSpacing.lg),
+            FilledButton.icon(
+              onPressed: () => setState(() => _isScanning = true),
+              icon: const Icon(Icons.qr_code_scanner_rounded),
+              label: Text(l.pairingStartScan),
             ),
-          ),
-          const SizedBox(height: AppSpacing.md),
-          Text(l.pairingScanPrompt, style: const TextStyle(fontSize: 16)),
-          const SizedBox(height: AppSpacing.lg),
-          FilledButton.icon(
-            onPressed: () => setState(() => _isScanning = true),
-            icon: const Icon(Icons.qr_code_scanner_rounded),
-            label: Text(l.pairingStartScan),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -818,16 +802,16 @@ class _VerificationCodeBadge extends StatelessWidget {
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
           decoration: BoxDecoration(
-            color: theme.colorScheme.primaryContainer,
+            color: theme.colorScheme.surfaceContainerHigh,
             borderRadius: BorderRadius.circular(AppRadius.pill),
           ),
           child: Text(
             code,
             style: TextStyle(
-              fontSize: 22,
-              fontWeight: FontWeight.w800,
-              letterSpacing: 4,
-              color: theme.colorScheme.onPrimaryContainer,
+              fontSize: 26,
+              fontWeight: FontWeight.w700,
+              letterSpacing: 5,
+              color: theme.colorScheme.primary,
             ),
           ),
         ),

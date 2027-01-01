@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'dart:async';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:device_info_plus/device_info_plus.dart';
@@ -163,7 +164,9 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
         children: [
           if (!pending && !paired) const Center(child: PhoneArt()),
           if (paired)
-            const Center(child: Icon(Icons.phone_iphone_rounded, size: 70)),
+            const Center(
+              child: MobileBadge(Icons.phone_iphone_rounded, size: 58),
+            ),
           if (qr != null)
             Center(
               child: Container(
@@ -218,6 +221,7 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 22),
+          const MobileHeading('iPhone ile paylaş'),
           Card(
             child: Column(
               children: [
@@ -248,7 +252,7 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
               child: Column(
                 children: [
                   ListTile(
-                    leading: const Icon(Icons.bluetooth_rounded),
+                    leading: const MobileBadge(Icons.bluetooth_rounded),
                     title: const Text('Bluetooth ile uyandır'),
                     subtitle: Text(
                       state['wakeCapable'] != true

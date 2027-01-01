@@ -1,4 +1,4 @@
-import 'package:mirrorline/shared/mobile_surface.dart';
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -88,8 +88,6 @@ class _FeedTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colorScheme = theme.colorScheme;
     final l = AppLocalizations.of(context);
 
     final IconData icon;
@@ -141,60 +139,17 @@ class _FeedTile extends StatelessWidget {
         );
     }
 
-    return Card(
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              EventIcon(
-                item is CallFeedItem
-                    ? 1
-                    : item is SmsFeedItem
-                    ? 2
-                    : 3,
-                icon: icon,
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    if (subtitle.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        subtitle,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              Text(
-                _formatTime(timestamp),
-                style: TextStyle(
-                  fontSize: 12,
-                  color: colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return MobileEntry(
+      kind: item is CallFeedItem
+          ? 1
+          : item is SmsFeedItem
+          ? 2
+          : 3,
+      title: title,
+      detail: subtitle,
+      time: _formatTime(timestamp),
+      onTap: onTap,
+      icon: icon,
     );
   }
 

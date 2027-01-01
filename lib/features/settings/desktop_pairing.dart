@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'dart:async';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
@@ -138,8 +139,15 @@ class _DesktopPairingState extends State<DesktopPairing>
     final left = info['left'] as int? ?? 0;
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
-    Widget option(int bit, String name, IconData icon) => CheckboxListTile(
-      secondary: Icon(icon, color: colors.primary),
+    Widget option(int bit, String name, IconData icon) => SwitchListTile(
+      secondary: MobileBadge(
+        icon,
+        color: bit == 1
+            ? const Color(0xff007aff)
+            : bit == 2
+            ? const Color(0xff22af58)
+            : const Color(0xfff58b16),
+      ),
       title: Text(name),
       value: (bits & bit) != 0,
       onChanged: generating || busy || info['active'] != true
@@ -165,14 +173,14 @@ class _DesktopPairingState extends State<DesktopPairing>
                 children: [
                   Row(
                     children: [
-                      CircleAvatar(
-                        backgroundColor: colors.primaryContainer,
-                        child: Icon(
-                          online
-                              ? Icons.desktop_windows_rounded
-                              : Icons.laptop_windows_rounded,
-                          color: colors.onPrimaryContainer,
-                        ),
+                      MobileBadge(
+                        online
+                            ? Icons.desktop_windows_rounded
+                            : Icons.laptop_windows_rounded,
+                        size: 44,
+                        color: online
+                            ? const Color(0xff22af58)
+                            : const Color(0xff007aff),
                       ),
                       const SizedBox(width: 12),
                       Expanded(
@@ -249,8 +257,7 @@ class _DesktopPairingState extends State<DesktopPairing>
             ),
           ),
           const SizedBox(height: 22),
-          Text('Windows ile paylaş', style: theme.textTheme.titleMedium),
-          const SizedBox(height: 8),
+          const MobileHeading('Windows ile paylaş'),
           Card(
             child: Column(
               children: [

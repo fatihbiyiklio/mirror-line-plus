@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'dart:typed_data';
 
 import 'package:mirrorline/shared/material.dart';
@@ -51,7 +52,7 @@ class _WatchedAppsScreenState extends ConsumerState<WatchedAppsScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.all(16),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
             child: TextField(
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search_rounded),
@@ -67,16 +68,20 @@ class _WatchedAppsScreenState extends ConsumerState<WatchedAppsScreen> {
             child: _loading
                 ? const Center(child: CircularProgressIndicator())
                 : ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     itemCount: filtered.length,
                     itemBuilder: (context, index) {
                       final app = filtered[index];
-                      return SwitchListTile(
-                        secondary: _AppIcon(packageName: app.packageName),
-                        title: Text(app.appName),
-                        value: watched.contains(app.packageName),
-                        onChanged: (value) => ref
-                            .read(watchedAppsProvider.notifier)
-                            .setWatched(app.packageName, value),
+                      return Card(
+                        margin: const EdgeInsets.only(bottom: 6),
+                        child: SwitchListTile(
+                          secondary: _AppIcon(packageName: app.packageName),
+                          title: Text(app.appName),
+                          value: watched.contains(app.packageName),
+                          onChanged: (value) => ref
+                              .read(watchedAppsProvider.notifier)
+                              .setWatched(app.packageName, value),
+                        ),
                       );
                     },
                   ),
@@ -99,9 +104,15 @@ class _AppIcon extends StatelessWidget {
       builder: (context, snapshot) {
         final bytes = snapshot.data;
         if (bytes == null) {
-          return const CircleAvatar(child: Icon(Icons.apps_rounded));
+          return const MobileBadge(
+            Icons.apps_rounded,
+            color: Color(0xff777b85),
+          );
         }
-        return CircleAvatar(backgroundImage: MemoryImage(bytes));
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: Image.memory(bytes, width: 36, height: 36),
+        );
       },
     );
   }

@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 // Keep the same Material API as the rest of the app and older supported SDKs.
 // ignore: deprecated_member_use
 import 'package:mirrorline/shared/material.dart';
@@ -128,12 +129,19 @@ class _SetupState extends ConsumerState<SetupScreen>
         children: [
           for (final key in keys.where(values.containsKey))
             ListTile(
-              title: Text(labels[key]!, style: theme.textTheme.bodyLarge),
+              title: Text(
+                labels[key]!,
+                style: theme.textTheme.bodyLarge?.copyWith(
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
               leading: Icon(
                 values[key] == true
                     ? Icons.check_circle_rounded
                     : Icons.radio_button_unchecked,
-                color: values[key] == true ? colors.primary : colors.outline,
+                color: values[key] == true
+                    ? const Color(0xff21af56)
+                    : colors.outline,
                 semanticLabel: values[key] == true
                     ? l.setupReady
                     : l.setupMissing,
@@ -165,13 +173,8 @@ class _SetupState extends ConsumerState<SetupScreen>
       ),
     );
     Widget heading(String text) => Padding(
-      padding: const EdgeInsets.only(top: 20, bottom: 10),
-      child: Text(
-        text,
-        style: theme.textTheme.titleMedium?.copyWith(
-          fontWeight: FontWeight.bold,
-        ),
-      ),
+      padding: const EdgeInsets.only(top: 20),
+      child: MobileHeading(text),
     );
     Widget launch(String key, String text) => OutlinedButton.icon(
       onPressed: busy ? null : () => action(key, external: true),
@@ -195,8 +198,16 @@ class _SetupState extends ConsumerState<SetupScreen>
               Row(
                 children: [
                   CircleAvatar(
-                    radius: 15,
-                    child: Text('$number', style: theme.textTheme.labelLarge),
+                    radius: 16,
+                    backgroundColor: colors.primary,
+                    child: Text(
+                      '$number',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w700,
+                        color: colors.onPrimary,
+                      ),
+                    ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -243,20 +254,49 @@ class _SetupState extends ConsumerState<SetupScreen>
       body: SafeArea(
         child: Column(
           children: [
-            LinearProgressIndicator(
-              value: busy || status == null ? null : (guide ? 1 : 0.5),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+              child: Row(
+                children: [
+                  for (int step = 0; step < 2; step++)
+                    Expanded(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 3),
+                        child: LinearProgressIndicator(
+                          minHeight: 5,
+                          borderRadius: BorderRadius.circular(5),
+                          value: busy || status == null
+                              ? null
+                              : (guide || step == 0 ? 1 : 0),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
             ),
             Expanded(
               child: ListView(
                 controller: scroll,
-                padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
+                padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
                 children: [
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: MobileBadge(
+                      guide
+                          ? Icons.menu_book_rounded
+                          : Icons.fact_check_rounded,
+                      size: 46,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
                   Text(
                     guide
                         ? (source ? l.setupWireless : l.setupHeader)
                         : l.setupCheck,
                     style: theme.textTheme.headlineSmall?.copyWith(
-                      fontWeight: FontWeight.bold,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.9,
+                      fontSize: 29,
                     ),
                   ),
                   const SizedBox(height: 12),
@@ -268,14 +308,23 @@ class _SetupState extends ConsumerState<SetupScreen>
                     ),
                   ],
                   if (status != null && !guide) ...[
-                    Text(l.setupHint),
+                    Text(
+                      l.setupHint,
+                      style: TextStyle(
+                        color: colors.onSurfaceVariant,
+                        fontSize: 16,
+                        height: 1.35,
+                      ),
+                    ),
                     heading('$ready / ${required.length}   ${l.setupReady}'),
                     checks(required),
                     if (source) ...[
                       heading(l.setupWireless),
                       checks(controller.shizuku, shizuku: true),
-                      if (values.containsKey('boot'))
+                      if (values.containsKey('boot')) ...[
+                        const SizedBox(height: 8),
                         checks(const ['boot'], shizuku: true),
+                      ],
                     ],
                     heading(l.setupOptional),
                     checks(controller.otherChecks),

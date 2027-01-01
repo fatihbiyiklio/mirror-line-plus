@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorline/core/data/daos/peer_dao.dart';
+import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/core/data/models/peer.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/setup/setup_screen.dart';
@@ -63,6 +64,9 @@ void main() {
             peerFacadeProvider.overrideWith((ref) => PeerFacade(dao: _Dao())),
           ],
           child: MaterialApp(
+            theme: buildMirrorLineTheme(
+              sim ? Brightness.dark : Brightness.light,
+            ),
             locale: const Locale('tr'),
             localizationsDelegates: AppLocalizations.localizationsDelegates,
             supportedLocales: AppLocalizations.supportedLocales,

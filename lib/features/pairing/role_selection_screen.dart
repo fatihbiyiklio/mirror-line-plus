@@ -1,3 +1,5 @@
+import 'package:mirrorline/shared/mobile_components.dart';
+import 'package:mirrorline/shared/mobile_surface.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -15,21 +17,27 @@ class RoleSelectionScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: Text(l.roleTitle)),
-      body: Padding(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.fromLTRB(20, 6, 20, 26),
           children: [
+            const Center(child: PhoneArt()),
+            const SizedBox(height: 18),
             Text(
               l.rolePrompt,
+              textAlign: TextAlign.center,
+
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w800,
+                fontSize: 30,
+                letterSpacing: -1,
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
             Text(
               l.roleHint,
-              style: theme.textTheme.bodyMedium?.copyWith(
+              textAlign: TextAlign.center,
+              style: theme.textTheme.bodyLarge?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
               ),
             ),
@@ -89,13 +97,15 @@ class _RoleCard extends StatelessWidget {
         onTap: onTap,
         borderRadius: BorderRadius.circular(AppRadius.md),
         child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.lg),
+          padding: const EdgeInsets.all(16),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: theme.colorScheme.primaryContainer,
-                child: Icon(icon, color: theme.colorScheme.primary, size: 28),
+              MobileBadge(
+                icon,
+                size: 44,
+                color: icon == Icons.sim_card_rounded
+                    ? const Color(0xff24b65c)
+                    : const Color(0xff007aff),
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(

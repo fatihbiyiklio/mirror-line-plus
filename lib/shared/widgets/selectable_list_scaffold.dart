@@ -44,9 +44,9 @@ class SelectableListScaffold<T> extends StatefulWidget {
   final Widget Function(BuildContext context)? emptyBuilder;
 
   /// When true, the AppBar is always shown (never null) and selection mode
-  /// is entered via an AppBar action instead of a FloatingActionButton --
+  /// is entered via an AppBar action instead of an inline selection button --
   /// for screens whose non-selecting AppBar already carries context (e.g.
-  /// a contact name + count) that a FAB-only entry point would hide.
+  /// a contact name + count) that an inline entry point would hide.
   /// Requires [nonSelectingTitle].
   final bool useAppBarEntryPoint;
 
@@ -138,37 +138,46 @@ class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
     }
 
     return Scaffold(
-      body: !_selecting && widget.clearAllLabel != null
-          ? Column(
-              children: [
-                Align(
-                  alignment: AlignmentDirectional.centerEnd,
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.only(end: 12),
-                    child: TextButton.icon(
-                      onPressed:
-                          widget.onClearAll != null &&
-                              widget.clearAllSummary == null
-                          ? null
-                          : () => _showDeleteDialog(context, all: true),
-                      icon: const Icon(Icons.delete_sweep_outlined),
-                      label: Text(widget.clearAllLabel!),
-                    ),
-                  ),
-                ),
-                Expanded(child: _buildList(context)),
-              ],
-            )
-          : _buildList(context),
       appBar: _buildAppBar(),
-      floatingActionButton: (_selecting || widget.useAppBarEntryPoint)
-          ? null
-          : FloatingActionButton(
-              heroTag: null,
-              tooltip: widget.selectModeTooltip,
-              onPressed: () => setState(() => _selecting = true),
-              child: const Icon(Icons.checklist_rounded),
+      body: Column(
+        children: [
+          if (!_selecting && !widget.useAppBarEntryPoint)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Align(
+                alignment: AlignmentDirectional.centerEnd,
+                child: Wrap(
+                  alignment: WrapAlignment.end,
+                  spacing: 8,
+                  children: [
+                    if (widget.clearAllLabel != null)
+                      TextButton.icon(
+                        onPressed:
+                            widget.onClearAll != null &&
+                                widget.clearAllSummary == null
+                            ? null
+                            : () => _showDeleteDialog(context, all: true),
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_sweep_outlined, size: 20),
+                        label: Text(widget.clearAllLabel!),
+                      ),
+                    Tooltip(
+                      message: widget.selectModeTooltip,
+                      child: TextButton.icon(
+                        icon: const Icon(Icons.checklist_rounded, size: 20),
+                        onPressed: () => setState(() => _selecting = true),
+                        label: Text(AppLocalizations.of(context).commonSelect),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             ),
+          Expanded(child: _buildList(context)),
+        ],
+      ),
     );
   }
 
@@ -204,7 +213,7 @@ class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
     }
     return ListView(
       controller: _scrollController,
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 22),
       children: children,
     );
   }

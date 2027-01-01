@@ -14,8 +14,8 @@ import java.util.Locale;
 
 /** Private, call-scoped surface. It never dismisses the device keyguard. */
 public final class CallScreen extends Activity {
-    private static final int WHITE=0xfff8fbff, SOFT=0xffc2d3de, MINT=0xff81efc8,
-            GREEN=0xff31d799, RED=0xffeb435b, DARK=0xff0e2531, GLASS=0x29ffffff;
+    private static final int WHITE=0xffffffff, SOFT=0xffcedaee, MINT=0xff9cf0d4,
+            GREEN=0xff30bb62, RED=0xffef413c, DARK=0xff101b31, GLASS=0x36ffffff;
     private final Handler main=new Handler(Looper.getMainLooper());
     private String id;
     private boolean pendingAnswer, resumed, compact;
@@ -137,9 +137,9 @@ public final class CallScreen extends Activity {
             status.setText(t>=3600?String.format(Locale.ROOT,"%d:%02d:%02d",t/3600,(t/60)%60,t%60)
                     :String.format(Locale.ROOT,"%02d:%02d",t/60,t%60));
             caption.setText(s.muted?"Mikrofon kapalı":loud?"Hoparlör açık":"Görüşme sürüyor");
-            caption.setTextColor(s.muted?0xffffc895:MINT);
+            caption.setTextColor(s.muted?0xffffcc93:MINT);
             summary.setText(s.redirected?"Wi-Fi üzerinden yönlendirildi":
-                    "SIM telefonunun mikrofonu ve ahizesi açık kalabilir");
+                    "Android mikrofonu ve ahizesi açık kalabilir");
             summary.setTextColor(s.redirected?SOFT:0xffffc895);
             proximity(!loud);
         } else {
@@ -155,7 +155,7 @@ public final class CallScreen extends Activity {
         row.addView(new Action(Glyph.END,"Reddet",RED,WHITE,() -> {
             Voice.decline(id);drawState();
         }),weight());
-        row.addView(new Action(Glyph.ANSWER,"Yanıtla",GREEN,DARK,this::answer),weight());
+        row.addView(new Action(Glyph.ANSWER,"Yanıtla",GREEN,WHITE,this::answer),weight());
         actions.addView(row,wide(-2));
     }
     private void addControls(){
@@ -178,7 +178,7 @@ public final class CallScreen extends Activity {
         ScrollView root=new ScrollView(this);
         root.setFillViewport(true);
         root.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff15434c,0xff102a3f,0xff0c162a}));
+                new int[]{0xff365b8c,0xff233b61,0xff10192e}));
         root.setOnApplyWindowInsetsListener((v,i) -> {
             Insets pad=i.getInsets(WindowInsets.Type.systemBars()|WindowInsets.Type.displayCutout());
             v.setPadding(pad.left,pad.top,pad.right,pad.bottom);return WindowInsets.CONSUMED;
@@ -186,8 +186,8 @@ public final class CallScreen extends Activity {
         screen=column();
         screen.setPadding(dp(18),dp(compact?16:30),dp(18),dp(compact?20:36));
         root.addView(screen);
-        TextView brand=label("MIRRORLINE",13,SOFT,true);
-        brand.setLetterSpacing(.18f);
+        TextView brand=label("MirrorLine Plus",16,WHITE,true);
+        brand.setLetterSpacing(-.02f);
         screen.addView(brand,wide(-2));
         gap(.55f);
         caption=label("",15,MINT,true);screen.addView(caption,wide(-2));
@@ -198,10 +198,10 @@ public final class CallScreen extends Activity {
         status=label("",18,SOFT,false);status.setFontFeatureSettings("tnum");
         screen.addView(status,wide(-2));
         gap(.60f);
-        int size=dp(compact?96:136);
+        int size=dp(compact?92:120);
         FrameLayout halo=new FrameLayout(this);
-        halo.setBackground(round(0x153ce5b3));
-        FrameLayout middle=new FrameLayout(this);middle.setBackground(round(0x2545eacc));
+        halo.setBackground(round(0x12ffffff));
+        FrameLayout middle=new FrameLayout(this);middle.setBackground(round(0x20ffffff));
         halo.addView(middle,new FrameLayout.LayoutParams(size+dp(18),size+dp(18),Gravity.CENTER));
         initial=label("",compact?38:55,WHITE,true);
         initial.setBackground(gradient());
@@ -215,7 +215,7 @@ public final class CallScreen extends Activity {
     }
     private GradientDrawable gradient(){
         GradientDrawable d=new GradientDrawable(GradientDrawable.Orientation.TL_BR,
-                new int[]{0xff279b92,0xff24607a});
+                new int[]{0xff91baff,0xff466fbe});
         d.setShape(GradientDrawable.OVAL);return d;
     }
     private GradientDrawable round(int c) {

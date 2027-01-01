@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_components.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,111 +149,49 @@ class _GroupedCallCard extends StatelessWidget {
     final colorScheme = theme.colorScheme;
     final l = AppLocalizations.of(context);
     final last = group.lastCall;
-    final multi = group.count > 1;
-
-    final card = Card(
-      color: isSelected
-          ? colorScheme.primaryContainer.withValues(alpha: 0.4)
+    return MobileEntry(
+      kind: 1,
+      title: group.displayName,
+      detail: group.statusLabel(l),
+      count: group.count,
+      time: _formatTime(last.timestamp),
+      detailColor: _statusColor(theme, last.status),
+      icon: last.direction == 'incoming'
+          ? Icons.call_received_rounded
+          : Icons.call_made_rounded,
+      onTap: isSelecting
+          ? onTapSelect
+          : group.count > 1
+          ? onTap
           : null,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        onTap: isSelecting ? onTapSelect : (multi ? onTap : null),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-          child: Row(
-            children: [
-              if (isSelecting)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: Icon(
-                    isSelected
-                        ? Icons.check_circle_rounded
-                        : Icons.circle_outlined,
-                    color: isSelected
-                        ? colorScheme.primary
-                        : colorScheme.outline,
+      selecting: isSelecting,
+      selected: isSelected,
+      action: !group.hasActive
+          ? null
+          : Wrap(
+              spacing: 12,
+              children: [
+                if (onAnswer != null)
+                  IconButton.filled(
+                    tooltip: l.liveAnswer,
+                    icon: const Icon(Icons.call_rounded),
+                    style: IconButton.styleFrom(
+                      backgroundColor: const Color(0xff16844a),
+                      foregroundColor: Colors.white,
+                    ),
+                    onPressed: onAnswer,
                   ),
-                ),
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: colorScheme.primaryContainer,
-                child: Icon(Icons.call_rounded, color: colorScheme.primary),
-              ),
-              const SizedBox(width: AppSpacing.md),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      group.displayName,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: 15,
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _formatTime(last.timestamp),
-                      style: TextStyle(
-                        fontSize: 12,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              if (multi)
-                Padding(
-                  padding: const EdgeInsets.only(right: AppSpacing.sm),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
-                    ),
-                    decoration: BoxDecoration(
-                      color: colorScheme.surfaceContainerHighest,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      '${group.count}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w700,
-                        color: colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-                  ),
-                ),
-              if (group.hasActive && !isSelecting && onAnswer != null)
-                IconButton.filledTonal(
-                  tooltip: l.liveAnswer,
-                  icon: const Icon(Icons.call_rounded),
-                  color: theme.status.success,
-                  onPressed: onAnswer,
-                ),
-              if (group.hasActive && !isSelecting)
-                IconButton.filledTonal(
+                IconButton.filled(
                   icon: const Icon(Icons.call_end_rounded),
                   style: IconButton.styleFrom(
-                    backgroundColor: colorScheme.errorContainer.withValues(
-                      alpha: 0.6,
-                    ),
-                    foregroundColor: colorScheme.error,
+                    backgroundColor: colorScheme.error,
+                    foregroundColor: colorScheme.onError,
                   ),
                   onPressed: onReject,
-                )
-              else if (!isSelecting)
-                _StatusChip(
-                  label: group.statusLabel(l),
-                  color: _statusColor(theme, last.status),
                 ),
-            ],
-          ),
-        ),
-      ),
+              ],
+            ),
     );
-
-    return card;
   }
 
   Color _statusColor(ThemeData theme, String status) {
@@ -275,31 +214,5 @@ class _GroupedCallCard extends StatelessWidget {
     }
     return '${time.day.toString().padLeft(2, '0')}.${time.month.toString().padLeft(2, '0')} '
         '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
-  }
-}
-
-class _StatusChip extends StatelessWidget {
-  final String label;
-  final Color color;
-
-  const _StatusChip({required this.label, required this.color});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w700,
-          color: color,
-        ),
-      ),
-    );
   }
 }
