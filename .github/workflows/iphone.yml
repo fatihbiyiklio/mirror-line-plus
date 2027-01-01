@@ -78,7 +78,7 @@ jobs:
           test ! -d "$app/_CodeSignature"
           lipo "$app/Runner" -verify_arch arm64
           xcrun vtool -show-build "$app/Runner" | tee platform.txt
-          grep -Eiq 'platform[[:space:]]+(IOS|2)[[:space:]]*
+          grep -Eiq 'platform[[:space:]]+(IOS|2)[[:space:]]*$' platform.txt
           python3 - "$app/Info.plist" <<'PY'
           import sys, plistlib
           with open(sys.argv[1], "rb") as plist:
@@ -89,21 +89,6 @@ jobs:
           assert info["NSBluetoothAlwaysUsageDescription"]
           assert info["NSLocalNetworkUsageDescription"]
           PY
-          mkdir -p build/iphone-package/Payload
-          ditto "$app" build/iphone-package/Payload/Runner.app
-          cd build/iphone-package
-          zip -qry MirrorLine-Plus-iPhone-Unsigned.ipa Payload
-          shasum -a 256 *.ipa > MirrorLine-Plus-iPhone-Unsigned.ipa.sha256
-      - uses: actions/upload-artifact@v4
-        with:
-          name: iphone-device-unsigned
-          if-no-files-found: error
-          retention-days: 1
-          path: |
-            build/iphone-package/*.ipa
-            build/iphone-package/*.sha256
- platform.txt
-          plutil -extract UIBackgroundModes json -o - "$app/Info.plist" | grep -q bluetooth-central
           mkdir -p build/iphone-package/Payload
           ditto "$app" build/iphone-package/Payload/Runner.app
           cd build/iphone-package
