@@ -29,7 +29,7 @@ if ($LASTEXITCODE) { throw 'Windows compilation failed' }
     "Implementation-Version: $version"
     ''
 ) | Set-Content -LiteralPath "$build\manifest.mf" -Encoding ASCII
-& "$Jdk\bin\jar.exe" --create --file "$app\MirrorLinePlus.jar" --manifest "$build\manifest.mf" -C $classes .
+& "$Jdk\bin\jar.exe" --create --file "$app\MirrorLinePlus.jar" --manifest "$build\manifest.mf" -C $classes . -C $PSScriptRoot twemoji.zip
 if ($LASTEXITCODE) { throw 'JAR packaging failed' }
 Push-Location $tests
 try {
@@ -56,7 +56,7 @@ foreach ($entry in 'bin','conf','legal','lib','release','DISCLAIMER','readme.txt
     }
 }
 Copy-Item -LiteralPath "$PSScriptRoot\mirrorline.ico" -Destination $app
-Copy-Item -LiteralPath "$PSScriptRoot\MirrorLine Plus.cmd","$PSScriptRoot\NOTICE.txt","$root\LICENSE","$root\NOTICE" -Destination $portable
+Copy-Item -LiteralPath "$PSScriptRoot\MirrorLine Plus.cmd","$PSScriptRoot\NOTICE.txt","$PSScriptRoot\Twemoji-LICENSE.txt","$root\LICENSE","$root\NOTICE" -Destination $portable
 $dest = Join-Path $PSScriptRoot 'dist'
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
 $zip = Join-Path $dest "MirrorLine-Plus-$version-windows-x64.zip"
