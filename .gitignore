@@ -73,3 +73,8 @@ app.*.map.json
 key.properties
 .env
 .env.*
+*.p12
+*.pkcs12
+*.dpapi
+*.lineage
+*.idsig

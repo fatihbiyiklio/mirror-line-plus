@@ -20,7 +20,7 @@ android {
         applicationId = "io.github.yildizib.mirrorline.qrtest"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
+        minSdk = 28 // APK Signature Scheme v3 supports signing key rotation on API 28+.
         targetSdk = 37
         versionCode = flutter.versionCode
         versionName = flutter.versionName
@@ -28,9 +28,9 @@ android {
 
     buildTypes {
         release {
-            // Local test builds only. Distribution builds should supply their own signing configuration.
+            // The release APK is signed separately with apksigner and its signing lineage.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = null
         }
     }
 }
