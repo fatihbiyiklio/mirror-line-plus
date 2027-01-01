@@ -4,7 +4,9 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-val iphoneTrial = providers.gradleProperty("iphoneTrial").orNull == "true"
+// The former iPhone trial flag remains an alias for existing build scripts.
+val mirrorLineTrial = providers.gradleProperty("mirrorLineTrial").orNull == "true" ||
+    providers.gradleProperty("iphoneTrial").orNull == "true"
 
 android {
     namespace = "io.github.yildizib.mirrorline"
@@ -30,17 +32,17 @@ android {
         versionName = flutter.versionName
     }
 
-    if (iphoneTrial) {
-        defaultConfig.applicationId = "io.github.fatihbiyiklio.mirrorline.iphonetrial"
-        buildTypes.getByName("debug").versionNameSuffix = "-iphone-test"
+    if (mirrorLineTrial) {
+        defaultConfig.applicationId = "io.github.fatihbiyiklio.mirrorlineplus"
+        buildTypes.getByName("debug").versionNameSuffix = "-test"
     }
 
     buildTypes {
         release {
             // The release APK is signed separately with apksigner and its signing lineage.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (iphoneTrial) versionNameSuffix = "-iphone-test"
-            signingConfig = if (iphoneTrial) signingConfigs.getByName("debug") else null
+            if (mirrorLineTrial) versionNameSuffix = "-test"
+            signingConfig = if (mirrorLineTrial) signingConfigs.getByName("debug") else null
         }
     }
 }

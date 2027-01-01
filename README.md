@@ -15,7 +15,7 @@ Bluetooth özelliği varsayılan olarak kapalıdır. BLE üzerinden yalnızca ki
 
 **Windows üzerinden deneme** · GitHub Actions cihaz derlemesindeki `iphone-device-unsigned` arşivi bir gün saklanır. İçindeki arm64 IPA kurulmadan önce kişisel bir Apple hesabıyla imzalanmalıdır. Windows’ta [Sideloadly](https://sideloadly.io/) gibi bir üçüncü taraf aracı kullanabilirsiniz. Hesap bilgilerinizi proje ekibiyle veya GitHub’la paylaşmayın. [Ücretsiz profil](https://developer.apple.com/help/account/basics/about-your-developer-account/) yedi gün geçerlidir. Kurulum ve imza yenileme internet gerektirir.
 
-**Android deneme paketi** · Android klasöründe Gradle ile `:app:assembleRelease -PiphoneTrial=true -Ptarget-platform=android-arm64` çalıştırıldığında ayrı uygulama kimliğine sahip, yerel test anahtarıyla imzalı **MirrorLine+** üretilir. Aynı telefonda iki kaynak hizmetini eşzamanlı kullanmayın. Aktif sürümü kaldırmadan deneme boyunca geçici olarak durdurun.
+**Android deneme paketi** · Android klasöründe Gradle ile `:app:assembleRelease -PmirrorLineTrial=true -Ptarget-platform=android-arm64` çalıştırıldığında `io.github.fatihbiyiklio.mirrorlineplus` uygulama kimliğine sahip, yerel test anahtarıyla imzalı **MirrorLine+** üretilir. Eski `-PiphoneTrial=true` seçeneği aynı deneme paketini üretmeye devam eder. Aynı telefonda iki kaynak hizmetini eşzamanlı kullanmayın. Aktif sürümü kaldırmadan deneme boyunca geçici olarak durdurun.
 
 **Geliştiriciler için** · `flutter pub get`, `flutter test test/iphone_test.dart` ve macOS’ta `flutter build ios --simulator --debug` komutlarıyla deneyebilirsiniz. CI’da kullanılan `ML_SIM_CHECK` yalnızca simülatörde örnek bir Anahtar Zinciri kaydı oluşturur, okur ve siler.
 
@@ -57,7 +57,7 @@ SIM'siz Android 12 (API 31/32) telefonlarda yerel arama ekranı ve eşleşme ark
 - Android 14+ cihazlarda ayrıca sistemin tam ekran bildirim izni gerekir. Bu izinler sistem tarafından denetlenir; uygulama otomatik veremez veya cihaz kilidini kaldıramaz.
 - İki cihazı kendi ağınızda eşleştirip normal bir SIM araması başlatın: SIM'siz telefon ekranı açıkken, kilitliyken ve ekran kapalıyken ayrı ayrı deneyin. Arama bitince arama ekranı kapanmalı; arama geçmişinde tek kayıt olmalı.
 
-Android 12 kullanıcı cihazında fiziksel test bekleniyor.
+Android 12 / MIUI 14 üzerinde kullanıcı, 1 Ocak 2027’deki deneme paketinde tam ekran aramayı, ekran uyandırmayı ve iki yönlü görüşme sesini başarıyla doğruladı. Diğer cihazların ses donanımı ve izinleri farklı olabilir.
 
 ## Android ekranları
 
