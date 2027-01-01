@@ -186,7 +186,7 @@ public final class CallScreen extends Activity {
         screen=column();
         screen.setPadding(dp(18),dp(compact?16:30),dp(18),dp(compact?20:36));
         root.addView(screen);
-        TextView brand=label("MirrorLine Plus",16,WHITE,true);
+        TextView brand=label("MirrorLine+",16,WHITE,true);
         brand.setLetterSpacing(-.02f);
         screen.addView(brand,wide(-2));
         gap(.55f);

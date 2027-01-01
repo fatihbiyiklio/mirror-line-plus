@@ -13,7 +13,7 @@ class MirrorLineApp extends ConsumerWidget {
     final savedLocale = ref.watch(localeProvider);
 
     return MaterialApp(
-      title: 'MirrorLine Plus',
+      title: 'MirrorLine+',
       debugShowCheckedModeBanner: false,
       theme: buildMirrorLineTheme(Brightness.light),
       darkTheme: buildMirrorLineTheme(Brightness.dark),

@@ -15,7 +15,7 @@ class IphoneApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
-    title: 'MirrorLine Plus',
+    title: 'MirrorLine+',
     // ignore: deprecated_member_use
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('tr')],
@@ -475,7 +475,7 @@ class Welcome extends StatelessWidget {
                         child: FittedBox(
                           fit: BoxFit.scaleDown,
                           child: Text(
-                            'MirrorLine Plus',
+                            'MirrorLine+',
                             style: TextStyle(
                               fontSize: 17,
                               letterSpacing: -0.4,

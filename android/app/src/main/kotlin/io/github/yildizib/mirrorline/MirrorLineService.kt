@@ -596,7 +596,7 @@ class MirrorLineService : Service() {
 
     private fun buildNotification(): Notification =
         NotificationCompat.Builder(this, CHANNEL_ID)
-            .setContentTitle("MirrorLine çalışıyor")
+            .setContentTitle("MirrorLine+ çalışıyor")
             .setContentText("Arama ve SMS senkronizasyonu aktif")
             .setSmallIcon(android.R.drawable.ic_menu_call)
             .setOngoing(true)

@@ -269,7 +269,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupGrant.
   ///
   /// In tr, this message translates to:
-  /// **'MirrorLine Plus için Shizuku izni'**
+  /// **'MirrorLine+ için Shizuku izni'**
   String get setupGrant;
 
   /// No description provided for @setupInstall.
@@ -347,7 +347,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupStart.
   ///
   /// In tr, this message translates to:
-  /// **'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine Plus’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.'**
+  /// **'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine+’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.'**
   String get setupStart;
 
   /// No description provided for @setupBoot.
@@ -371,7 +371,7 @@ abstract class AppLocalizations {
   /// No description provided for @setupBootGuide.
   ///
   /// In tr, this message translates to:
-  /// **'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.'**
+  /// **'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine+ hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.'**
   String get setupBootGuide;
 
   /// No description provided for @setupSourcePair.
@@ -461,7 +461,7 @@ abstract class AppLocalizations {
   /// No description provided for @liveSoundHint.
   ///
   /// In tr, this message translates to:
-  /// **'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine bildirimlerini etkiler.'**
+  /// **'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine+ bildirimlerini etkiler.'**
   String get liveSoundHint;
 
   /// No description provided for @liveAllowAnswer.
@@ -515,7 +515,7 @@ abstract class AppLocalizations {
   /// No description provided for @voiceFullScreenHint.
   ///
   /// In tr, this message translates to:
-  /// **'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine Plus’a izin ver.'**
+  /// **'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine+’a izin ver.'**
   String get voiceFullScreenHint;
 
   /// No description provided for @liveAnswer.
@@ -599,7 +599,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In tr, this message translates to:
-  /// **'MirrorLine'**
+  /// **'MirrorLine+'**
   String get appTitle;
 
   /// No description provided for @splashTagline.
@@ -869,7 +869,7 @@ abstract class AppLocalizations {
   /// No description provided for @pairingLanPermission.
   ///
   /// In tr, this message translates to:
-  /// **'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine için Yakındaki cihazlar iznini açıp tekrar deneyin.'**
+  /// **'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine+ için Yakındaki cihazlar iznini açıp tekrar deneyin.'**
   String get pairingLanPermission;
 
   /// No description provided for @pairingLanUnavailable.
@@ -1517,19 +1517,19 @@ abstract class AppLocalizations {
   /// No description provided for @runTestsCallLabel.
   ///
   /// In tr, this message translates to:
-  /// **'MirrorLine Test Araması'**
+  /// **'MirrorLine+ Test Araması'**
   String get runTestsCallLabel;
 
   /// No description provided for @runTestsSmsBody.
   ///
   /// In tr, this message translates to:
-  /// **'Bu, MirrorLine tanılamasından gelen bir test SMS\'idir.'**
+  /// **'Bu, MirrorLine+ tanılamasından gelen bir test SMS\'idir.'**
   String get runTestsSmsBody;
 
   /// No description provided for @runTestsNotificationApp.
   ///
   /// In tr, this message translates to:
-  /// **'MirrorLine Testi'**
+  /// **'MirrorLine+ Testi'**
   String get runTestsNotificationApp;
 
   /// No description provided for @runTestsNotificationTitle.
@@ -1541,7 +1541,7 @@ abstract class AppLocalizations {
   /// No description provided for @runTestsNotificationBody.
   ///
   /// In tr, this message translates to:
-  /// **'Bu, MirrorLine tanılamasından gelen bir test bildirimidir.'**
+  /// **'Bu, MirrorLine+ tanılamasından gelen bir test bildirimidir.'**
   String get runTestsNotificationBody;
 
   /// No description provided for @notificationsEmpty.
@@ -1577,25 +1577,25 @@ abstract class AppLocalizations {
   /// No description provided for @historySourceScope.
   ///
   /// In tr, this message translates to:
-  /// **'Bu işlem bağlı cihazlardaki MirrorLine kopyalarını da siler. Telefonun kendi kayıtları korunur.'**
+  /// **'Bu işlem bağlı cihazlardaki MirrorLine+ kopyalarını da siler. Telefonun kendi kayıtları korunur.'**
   String get historySourceScope;
 
   /// No description provided for @historyLocalScope.
   ///
   /// In tr, this message translates to:
-  /// **'Yalnızca bu cihazdaki MirrorLine geçmişi temizlenir.'**
+  /// **'Yalnızca bu cihazdaki MirrorLine+ geçmişi temizlenir.'**
   String get historyLocalScope;
 
   /// No description provided for @notificationsSourceScope.
   ///
   /// In tr, this message translates to:
-  /// **'Bu kayıtlar bağlı cihazlardaki MirrorLine listelerinden de silinir.'**
+  /// **'Bu kayıtlar bağlı cihazlardaki MirrorLine+ listelerinden de silinir.'**
   String get notificationsSourceScope;
 
   /// No description provided for @notificationsLocalScope.
   ///
   /// In tr, this message translates to:
-  /// **'Yalnızca bu cihazdaki MirrorLine kayıtları silinir.'**
+  /// **'Yalnızca bu cihazdaki MirrorLine+ kayıtları silinir.'**
   String get notificationsLocalScope;
 
   /// No description provided for @notificationsDeleteSelected.

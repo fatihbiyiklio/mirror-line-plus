@@ -18,7 +18,7 @@ class PairedService : Service() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         val note = Notification.Builder(this, "ml_peer")
             .setSmallIcon(android.R.drawable.sym_call_incoming)
-            .setContentTitle("MirrorLine")
+            .setContentTitle("MirrorLine+")
             .setContentText("Eşleşen telefondan arama ve bildirim bekleniyor")
             .setContentIntent(launch).setOngoing(true).setOnlyAlertOnce(true).build()
         startForeground(681034, note, ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE)

@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
@@ -21,6 +24,16 @@ class RoleSelectionController {
 
   Future<void> selectRole(String role) async {
     await _ref.read(peerFacadeProvider.notifier).createPeer(role);
-    await _ref.read(connectionFacadeProvider.notifier).refresh();
+    // Role persistence is local. Starting sockets/native services must not
+    // delay the permissions screen (LAN permissions may not yet be granted).
+    unawaited(_refreshConnection());
+  }
+
+  Future<void> _refreshConnection() async {
+    try {
+      await _ref.read(connectionFacadeProvider.notifier).refresh();
+    } catch (error) {
+      debugPrint('Role connection refresh failed: ${error.runtimeType}');
+    }
   }
 }

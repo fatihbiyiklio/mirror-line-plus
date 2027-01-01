@@ -84,10 +84,10 @@ public final class Voice {
             Intent manager=app.getPackageManager().getLaunchIntentForPackage("moe.shizuku.privileged.api");
             PendingIntent open=manager==null?home():PendingIntent.getActivity(app,STARTUP,manager,
                     PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
-            String hint=Shizuku.pingBinder()?"Shizuku’da MirrorLine Plus erişimini kontrol et."
+            String hint=Shizuku.pingBinder()?"Shizuku’da MirrorLine+ erişimini kontrol et."
                     :"Güvenilir Wi-Fi’a bağlan. Shizuku’da önce Başlat’ı dene. Yalnızca eşleşme silindiyse yeni kod al.";
             notices().notify(STARTUP,base("ml_voice").setAutoCancel(true)
-                    .setContentTitle("MirrorLine • Görüşme sesi hazır değil")
+                    .setContentTitle("MirrorLine+ • Görüşme sesi hazır değil")
                     .setStyle(new Notification.BigTextStyle().bigText(hint))
                     .setContentText(hint).setContentIntent(open).build());
         } catch(RuntimeException ignored) {}
@@ -327,12 +327,12 @@ public final class Voice {
         if(state.equals("ended")||state.equals("missed")||state.equals("rejected")) {s.stop(null);return;}
         if(s.live) return;
         s.stop(state.equals("disabled")?"SIM kartlı telefonda eşleşen cihaza ses aktarım izni ver."
-                :state.equals("offline")?"MirrorLine bağlantısı yok.":"Ana telefon yanıtlamadı. Shizuku ve izinleri kontrol et.");
+                :state.equals("offline")?"MirrorLine+ bağlantısı yok.":"Ana telefon yanıtlamadı. Shizuku ve izinleri kontrol et.");
     }
     static Notification progress(String id,String text,boolean active,boolean handset) {
         channels();
         Notification.Builder b=base("ml_voice").setOngoing(true).setCategory(Notification.CATEGORY_CALL)
-                .setContentTitle(active?"MirrorLine • Görüşme sesi açık":"MirrorLine • Arama")
+                .setContentTitle(active?"MirrorLine+ • Görüşme sesi açık":"MirrorLine+ • Arama")
                 .setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
                 .setContentText(text).setStyle(new Notification.BigTextStyle().bigText(text))
                 .addAction(new Notification.Action.Builder(null,"Aktarımı durdur",action("stop",id)).build());
@@ -371,7 +371,7 @@ public final class Voice {
         try {
             if(!visible())return;
             channels();
-            notices().notify(INFO,base("ml_voice").setContentTitle("MirrorLine • Arama")
+            notices().notify(INFO,base("ml_voice").setContentTitle("MirrorLine+ • Arama")
                     .setAutoCancel(true).setStyle(new Notification.BigTextStyle().bigText(text))
                     .setContentText(text).build());
         } catch(RuntimeException ignored) {}

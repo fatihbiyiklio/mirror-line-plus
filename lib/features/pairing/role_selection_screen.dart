@@ -7,11 +7,19 @@ import 'package:mirrorline/features/setup/setup_screen.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/pairing/role_selection_controller.dart';
 
-class RoleSelectionScreen extends ConsumerWidget {
+class RoleSelectionScreen extends ConsumerStatefulWidget {
   const RoleSelectionScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RoleSelectionScreen> createState() =>
+      _RoleSelectionScreenState();
+}
+
+class _RoleSelectionScreenState extends ConsumerState<RoleSelectionScreen> {
+  bool _selecting = false;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l = AppLocalizations.of(context);
 
@@ -46,32 +54,43 @@ class RoleSelectionScreen extends ConsumerWidget {
               title: l.roleMain,
               subtitle: l.roleMainDesc,
               icon: Icons.phone_android_rounded,
-              onTap: () => _selectRole(context, ref, 'main'),
+              onTap: _selecting ? null : () => _selectRole('main'),
             ),
             const SizedBox(height: AppSpacing.md),
             _RoleCard(
               title: l.roleSource,
               subtitle: l.roleSourceDesc,
               icon: Icons.sim_card_rounded,
-              onTap: () => _selectRole(context, ref, 'source'),
+              onTap: _selecting ? null : () => _selectRole('source'),
             ),
+            if (_selecting) ...[
+              const SizedBox(height: 16),
+              const Center(child: CircularProgressIndicator()),
+            ],
           ],
         ),
       ),
     );
   }
 
-  Future<void> _selectRole(
-    BuildContext context,
-    WidgetRef ref,
-    String role,
-  ) async {
-    await ref.read(roleSelectionControllerProvider).selectRole(role);
-    if (!context.mounted) return;
-
-    Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => SetupScreen(role: role)),
-    );
+  Future<void> _selectRole(String role) async {
+    if (_selecting) return;
+    setState(() => _selecting = true);
+    try {
+      await ref.read(roleSelectionControllerProvider).selectRole(role);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacement(
+        MaterialPageRoute(builder: (_) => SetupScreen(role: role)),
+      );
+    } catch (error, stack) {
+      debugPrint('Role selection failed: ${error.runtimeType}');
+      debugPrintStack(stackTrace: stack);
+      if (!mounted) return;
+      setState(() => _selecting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(AppLocalizations.of(context).setupError)),
+      );
+    }
   }
 }
 
@@ -79,7 +98,7 @@ class _RoleCard extends StatelessWidget {
   final String title;
   final String subtitle;
   final IconData icon;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
 
   const _RoleCard({
     required this.title,

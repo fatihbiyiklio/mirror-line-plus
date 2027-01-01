@@ -20,8 +20,8 @@ android {
     defaultConfig {
         // Keep the package ID of existing Plus installations.
         applicationId = "io.github.yildizib.mirrorline.qrtest"
-        manifestPlaceholders["trialLabel"] = if (iphoneTrial) "MirrorLine iPhone Test" else "MirrorLine Plus"
-        manifestPlaceholders["listenerLabel"] = if (iphoneTrial) "MirrorLine iPhone Test" else "MirrorLine Notification Listener"
+        manifestPlaceholders["trialLabel"] = "MirrorLine+"
+        manifestPlaceholders["listenerLabel"] = "MirrorLine+ Notification Listener"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28 // APK Signature Scheme v3 supports signing key rotation on API 28+.

@@ -188,7 +188,7 @@ final class PhoneBridge: NSObject, CXProviderDelegate {
       uuid = uid
       identifier = id
       let update = CXCallUpdate()
-      let name = args["name"] ?? "MirrorLine Plus"
+      let name = args["name"] ?? "MirrorLine+"
       update.remoteHandle = CXHandle(type: .generic, value: name)
       update.localizedCallerName = name
       update.supportsHolding = false

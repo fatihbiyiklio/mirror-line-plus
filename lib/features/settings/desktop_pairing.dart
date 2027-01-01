@@ -237,7 +237,7 @@ class _DesktopPairingState extends State<DesktopPairing>
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Bu kodu yalnızca kendi bilgisayarındaki MirrorLine Plus’a gir. Eşleşene kadar bu ekran açık kalsın.',
+                      'Bu kodu yalnızca kendi bilgisayarındaki MirrorLine+’a gir. Eşleşene kadar bu ekran açık kalsın.',
                     ),
                   ] else
                     Text(

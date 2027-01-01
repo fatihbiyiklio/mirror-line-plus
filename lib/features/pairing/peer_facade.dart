@@ -128,21 +128,31 @@ class PeerFacade extends StateNotifier<Peer?> {
   }
 
   Future<void> createPeer(String role) async {
+    await initialized;
     final existing = await _dao.getPeer();
     if (existing != null) {
       final updated = existing.copyWith(role: role);
-      await _dao.update(updated);
       final selfId = await _identityStore.getSelfId();
       final selfDeviceName = await _identityStore.getSelfDeviceName();
       if (selfId == null || selfDeviceName == null) {
         await _identityStore.setSelfIdentity(
-          id: selfId ?? const Uuid().v4(),
+          id:
+              selfId ??
+              (existing.publicKey.isEmpty ? existing.id : const Uuid().v4()),
           deviceName: selfDeviceName ?? await _getDeviceName(),
           role: role,
         );
       } else {
         await _identityStore.setSelfRole(role);
       }
+      if (existing.publicKey.isEmpty) {
+        // Repair an interrupted first-run setup. The unpaired row contains
+        // the original locally generated key; do not mint a different one.
+        await _identityStore.ensureDeviceKeyPair();
+        await _identityStore.setPeerId(existing.id);
+        await _identityStore.setPeerKey(SecretKey(base64Decode(existing.key)));
+      }
+      await _dao.update(updated);
       state = updated;
       return;
     }
@@ -150,7 +160,9 @@ class PeerFacade extends StateNotifier<Peer?> {
     final key = CryptoManager.generateKey();
     final keyBytes = await key.extractBytes();
     final keyBase64 = base64Encode(keyBytes);
-    final ip = await PeerDiscovery().getLocalIp() ?? 'unknown';
+    // The role must be selectable even while Wi-Fi/LAN permission is absent.
+    // Pairing uses the live local address from ConnectionStatus, not this row.
+    const ip = 'unknown';
     final deviceName = await _getDeviceName();
 
     // Ensure this device has an Ed25519 identity keypair (stored in KeyStore).
@@ -169,7 +181,6 @@ class PeerFacade extends StateNotifier<Peer?> {
       createdAt: DateTime.now(),
     );
 
-    await _dao.insert(peer);
     await _identityStore.setPeerId(peer.id);
     await _identityStore.setPeerKey(key);
     await _identityStore.setSelfIdentity(
@@ -177,6 +188,7 @@ class PeerFacade extends StateNotifier<Peer?> {
       deviceName: deviceName,
       role: role,
     );
+    await _dao.insert(peer);
     state = peer;
   }
 

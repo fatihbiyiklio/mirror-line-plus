@@ -9,6 +9,6 @@ void main() {
     // Deliberately not pumping further: HomeScreen underneath watches
     // ConnectionFacade, which spins up real timers/sockets that don't
     // belong in a lightweight smoke test.
-    expect(find.text('MirrorLine'), findsOneWidget);
+    expect(find.text('MirrorLine+'), findsOneWidget);
   });
 }

@@ -99,7 +99,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupRunning => 'Shizuku running';
 
   @override
-  String get setupGrant => 'Shizuku permission for MirrorLine Plus';
+  String get setupGrant => 'Shizuku permission for MirrorLine+';
 
   @override
   String get setupInstall => 'Download Shizuku';
@@ -142,7 +142,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupStart =>
-      'Tap Start under wireless debugging in Shizuku. Return here when it is running and authorize MirrorLine Plus. Pairing is usually retained.';
+      'Tap Start under wireless debugging in Shizuku. Return here when it is running and authorize MirrorLine+. Pairing is usually retained.';
 
   @override
   String get setupBoot => 'Shizuku startup setting and system permission';
@@ -156,7 +156,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupBootGuide =>
-      'Use Shizuku 13.6 or later on Android 13 or later. If prompted, allow debugging every time only on your private Wi-Fi. Start Shizuku once via wireless debugging. In Shizuku → Settings → Startup, check Start on boot. Some versions include “root” in its label. After restarting, unlock and connect to the same Wi-Fi network. MirrorLine waits for the service and connects automatically. If the alert remains, tap it and select Start in Shizuku. Automatic startup can re-enable wireless debugging and extend debugging authorizations.';
+      'Use Shizuku 13.6 or later on Android 13 or later. If prompted, allow debugging every time only on your private Wi-Fi. Start Shizuku once via wireless debugging. In Shizuku → Settings → Startup, check Start on boot. Some versions include “root” in its label. After restarting, unlock and connect to the same Wi-Fi network. MirrorLine+ waits for the service and connects automatically. If the alert remains, tap it and select Start in Shizuku. Automatic startup can re-enable wireless debugging and extend debugging authorizations.';
 
   @override
   String get setupSourcePair =>
@@ -208,7 +208,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveSoundHint =>
-      'Tap Sound in Android settings. These settings affect only MirrorLine notifications on this phone.';
+      'Tap Sound in Android settings. These settings affect only MirrorLine+ notifications on this phone.';
 
   @override
   String get liveAllowAnswer => 'Answer and talk on the paired phone';
@@ -240,7 +240,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get voiceFullScreenHint =>
-      'Allow MirrorLine Plus in Android settings to see incoming calls full screen when locked.';
+      'Allow MirrorLine+ in Android settings to see incoming calls full screen when locked.';
 
   @override
   String get liveAnswer => 'Answer and talk';
@@ -288,7 +288,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveOkay => 'OK';
 
   @override
-  String get appTitle => 'MirrorLine';
+  String get appTitle => 'MirrorLine+';
 
   @override
   String get splashTagline => 'Two phones, end-to-end encrypted connection';
@@ -436,7 +436,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get pairingLanPermission =>
-      'Both phones need local network access. Allow Nearby devices for MirrorLine, then try again.';
+      'Both phones need local network access. Allow Nearby devices for MirrorLine+, then try again.';
 
   @override
   String get pairingLanUnavailable =>
@@ -792,21 +792,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get smsReplyHint => 'Type your reply...';
 
   @override
-  String get runTestsCallLabel => 'MirrorLine Test Call';
+  String get runTestsCallLabel => 'MirrorLine+ Test Call';
 
   @override
   String get runTestsSmsBody =>
-      'This is a test SMS from MirrorLine diagnostics.';
+      'This is a test SMS from MirrorLine+ diagnostics.';
 
   @override
-  String get runTestsNotificationApp => 'MirrorLine Test';
+  String get runTestsNotificationApp => 'MirrorLine+ Test';
 
   @override
   String get runTestsNotificationTitle => 'Test Notification';
 
   @override
   String get runTestsNotificationBody =>
-      'This is a test notification from MirrorLine diagnostics.';
+      'This is a test notification from MirrorLine+ diagnostics.';
 
   @override
   String get notificationsEmpty => 'No notifications yet';
@@ -831,19 +831,19 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get historySourceScope =>
-      'Matching MirrorLine records on connected devices will also be removed. The original phone records are kept.';
+      'Matching MirrorLine+ records on connected devices will also be removed. The original phone records are kept.';
 
   @override
   String get historyLocalScope =>
-      'Only MirrorLine history on this device will be removed.';
+      'Only MirrorLine+ history on this device will be removed.';
 
   @override
   String get notificationsSourceScope =>
-      'These entries will also be removed from MirrorLine on connected devices.';
+      'These entries will also be removed from MirrorLine+ on connected devices.';
 
   @override
   String get notificationsLocalScope =>
-      'Only entries in MirrorLine on this device will be deleted.';
+      'Only entries in MirrorLine+ on this device will be deleted.';
 
   @override
   String get notificationsDeleteSelected => 'Delete selected notifications';

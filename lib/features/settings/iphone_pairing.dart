@@ -212,7 +212,7 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
                 : proof != null
                 ? 'Yalnızca iPhone’da da aynı kod görünüyorsa onayla.'
                 : pending
-                ? 'MirrorLine Plus’ta QR Tara’yı aç. Kod ${state["left"]} saniye sonra yenilenir.'
+                ? 'MirrorLine+’ta QR Tara’yı aç. Kod ${state["left"]} saniye sonra yenilenir.'
                 : 'İki telefonu aynı Wi-Fi ağına bağla veya bu telefonun mobil erişim noktasını kullan.',
             style: TextStyle(
               color: theme.colorScheme.onSurfaceVariant,

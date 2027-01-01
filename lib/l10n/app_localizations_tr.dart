@@ -99,7 +99,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get setupRunning => 'Shizuku çalışıyor';
 
   @override
-  String get setupGrant => 'MirrorLine Plus için Shizuku izni';
+  String get setupGrant => 'MirrorLine+ için Shizuku izni';
 
   @override
   String get setupInstall => 'Shizuku’yu indir';
@@ -142,7 +142,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get setupStart =>
-      'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine Plus’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.';
+      'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine+’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.';
 
   @override
   String get setupBoot => 'Shizuku açılış ayarı ve sistem izni';
@@ -156,7 +156,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get setupBootGuide =>
-      'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.';
+      'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine+ hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.';
 
   @override
   String get setupSourcePair =>
@@ -208,7 +208,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get liveSoundHint =>
-      'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine bildirimlerini etkiler.';
+      'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine+ bildirimlerini etkiler.';
 
   @override
   String get liveAllowAnswer => 'Eşleşen telefondan yanıtla ve konuş';
@@ -239,7 +239,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get voiceFullScreenHint =>
-      'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine Plus’a izin ver.';
+      'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine+’a izin ver.';
 
   @override
   String get liveAnswer => 'Yanıtla ve konuş';
@@ -286,7 +286,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get liveOkay => 'Tamam';
 
   @override
-  String get appTitle => 'MirrorLine';
+  String get appTitle => 'MirrorLine+';
 
   @override
   String get splashTagline => 'İki telefon, uçtan uca şifreli bağlantı';
@@ -434,7 +434,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get pairingLanPermission =>
-      'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine için Yakındaki cihazlar iznini açıp tekrar deneyin.';
+      'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine+ için Yakındaki cihazlar iznini açıp tekrar deneyin.';
 
   @override
   String get pairingLanUnavailable =>
@@ -791,21 +791,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get smsReplyHint => 'Yanıtınızı yazın...';
 
   @override
-  String get runTestsCallLabel => 'MirrorLine Test Araması';
+  String get runTestsCallLabel => 'MirrorLine+ Test Araması';
 
   @override
   String get runTestsSmsBody =>
-      'Bu, MirrorLine tanılamasından gelen bir test SMS\'idir.';
+      'Bu, MirrorLine+ tanılamasından gelen bir test SMS\'idir.';
 
   @override
-  String get runTestsNotificationApp => 'MirrorLine Testi';
+  String get runTestsNotificationApp => 'MirrorLine+ Testi';
 
   @override
   String get runTestsNotificationTitle => 'Test Bildirimi';
 
   @override
   String get runTestsNotificationBody =>
-      'Bu, MirrorLine tanılamasından gelen bir test bildirimidir.';
+      'Bu, MirrorLine+ tanılamasından gelen bir test bildirimidir.';
 
   @override
   String get notificationsEmpty => 'Henüz bildirim yok';
@@ -830,19 +830,19 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get historySourceScope =>
-      'Bu işlem bağlı cihazlardaki MirrorLine kopyalarını da siler. Telefonun kendi kayıtları korunur.';
+      'Bu işlem bağlı cihazlardaki MirrorLine+ kopyalarını da siler. Telefonun kendi kayıtları korunur.';
 
   @override
   String get historyLocalScope =>
-      'Yalnızca bu cihazdaki MirrorLine geçmişi temizlenir.';
+      'Yalnızca bu cihazdaki MirrorLine+ geçmişi temizlenir.';
 
   @override
   String get notificationsSourceScope =>
-      'Bu kayıtlar bağlı cihazlardaki MirrorLine listelerinden de silinir.';
+      'Bu kayıtlar bağlı cihazlardaki MirrorLine+ listelerinden de silinir.';
 
   @override
   String get notificationsLocalScope =>
-      'Yalnızca bu cihazdaki MirrorLine kayıtları silinir.';
+      'Yalnızca bu cihazdaki MirrorLine+ kayıtları silinir.';
 
   @override
   String get notificationsDeleteSelected => 'Seçilen bildirimleri sil';

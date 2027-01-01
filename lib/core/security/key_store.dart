@@ -91,7 +91,14 @@ class KeyStore {
   }
 
   /// Returns the existing local database key or creates it on first use.
-  static Future<SecretKey> ensureLocalDatabaseKey() async {
+  static Future<SecretKey>? _localKeyInitialization;
+
+  static Future<SecretKey> ensureLocalDatabaseKey() {
+    return _localKeyInitialization ??= _loadOrGenerateLocalDatabaseKey()
+        .whenComplete(() => _localKeyInitialization = null);
+  }
+
+  static Future<SecretKey> _loadOrGenerateLocalDatabaseKey() async {
     final existing = await getLocalDatabaseKey();
     if (existing != null) return existing;
 

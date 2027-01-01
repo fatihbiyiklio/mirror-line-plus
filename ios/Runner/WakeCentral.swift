@@ -71,7 +71,7 @@ final class WakeCentral: NSObject, CBCentralManagerDelegate, CBPeripheralDelegat
                   "test": "Bluetooth uyandırma ve Wi-Fi bağlantısı çalışıyor."]
     guard let body = labels[kind] else { return }
     let content = UNMutableNotificationContent()
-    content.title = "MirrorLine Plus"
+    content.title = "MirrorLine+"
     content.body = body
     content.sound = .default
     UNUserNotificationCenter.current().add(

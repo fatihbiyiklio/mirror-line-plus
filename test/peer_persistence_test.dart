@@ -2,7 +2,13 @@
 // paired peer's IP, role, deviceName, publicKey -- the fields the pairing
 // handshake populates. Uses sqflite_ffi so it exercises the real DAO
 // against the real (in-memory) SQLite schema.
+import 'package:cryptography/cryptography.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mirrorline/core/security/key_store.dart';
+import 'package:mirrorline/features/pairing/peer_facade.dart';
+
+import 'dart:convert';
+
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:mirrorline/core/data/database.dart';
 import 'package:mirrorline/core/data/daos/peer_dao.dart';
@@ -20,6 +26,69 @@ void main() {
   setUp(() {
     FlutterSecureStorage.setMockInitialValues({});
   });
+
+  test(
+    'selecting role on a fresh install persists a complete local identity',
+    () async {
+      final db = await databaseFactory.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: AppDatabase.schemaVersion,
+          onCreate: AppDatabase.instance.createTables,
+        ),
+      );
+      addTearDown(db.close);
+      final dao = PeerDao.forDatabase(db);
+      final facade = PeerFacade(dao: dao);
+      addTearDown(facade.dispose);
+      await facade.createPeer('source');
+      final peer = (await dao.getPeer())!;
+      expect(peer.role, 'source');
+      expect(await KeyStore.getSelfId(), peer.id);
+      expect(await KeyStore.getSelfRole(), 'source');
+      expect(await KeyStore.getDevicePublicKey(), isNotNull);
+      expect(
+        await (await KeyStore.getPeerKey())!.extractBytes(),
+        base64Decode(peer.key),
+      );
+    },
+  );
+
+  test(
+    'retry restores credentials of an interrupted unpaired installation',
+    () async {
+      final db = await databaseFactory.openDatabase(
+        inMemoryDatabasePath,
+        options: OpenDatabaseOptions(
+          version: AppDatabase.schemaVersion,
+          onCreate: AppDatabase.instance.createTables,
+        ),
+      );
+      addTearDown(db.close);
+      final dao = PeerDao.forDatabase(db);
+      final originalKey = List<int>.generate(32, (i) => i);
+      await dao.insert(
+        Peer(
+          id: 'local-role-id',
+          deviceName: 'Local Device',
+          role: 'main',
+          ip: 'unknown',
+          port: 45678,
+          key: base64Encode(originalKey),
+          publicKey: '',
+          createdAt: DateTime.now(),
+        ),
+      );
+      final facade = PeerFacade(dao: dao);
+      addTearDown(facade.dispose);
+      await facade.createPeer('source');
+      expect(await KeyStore.getSelfId(), 'local-role-id');
+      expect(await KeyStore.getPeerId(), 'local-role-id');
+      final SecretKey? key = await KeyStore.getPeerKey();
+      expect(await key!.extractBytes(), originalKey);
+      expect((await dao.getPeer())?.role, 'source');
+    },
+  );
 
   test(
     'applyPairedPeer persists the scanner IP claimed in the handshake',

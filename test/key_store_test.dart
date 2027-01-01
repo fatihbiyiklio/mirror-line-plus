@@ -17,6 +17,16 @@ void main() {
     expect((await first.extractBytes()).length, 32);
   });
 
+  test('concurrent first-use calls share one durable database key', () async {
+    final keys = await Future.wait(
+      List.generate(12, (_) => KeyStore.ensureLocalDatabaseKey()),
+    );
+    final expected = await KeyStore.getLocalDatabaseKey();
+    for (final key in keys) {
+      expect(await key.extractBytes(), await expected!.extractBytes());
+    }
+  });
+
   test('local database key can be cleared independently', () async {
     await KeyStore.ensureLocalDatabaseKey();
     await KeyStore.clearLocalDatabaseKey();

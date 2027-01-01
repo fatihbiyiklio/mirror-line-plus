@@ -1,4 +1,4 @@
-# MirrorLine Plus
+# MirrorLine+
 
 > **iPhone geliştirme dalı** · Bu dalda SIM kartlı Android, iPhone’a doğrudan yerel ağ üzerinden bağlanır. Aşağıdaki 0.9.6 indirmeleri kararlı Android ve Windows sürümüne aittir. iPhone bağlantısı için bu daldaki Android kaynak kodu gerekir. Henüz TestFlight paketi yayımlanmadı.
 
@@ -15,7 +15,7 @@ Bluetooth özelliği varsayılan olarak kapalıdır. BLE üzerinden yalnızca ki
 
 **Windows üzerinden deneme** · GitHub Actions cihaz derlemesindeki `iphone-device-unsigned` arşivi bir gün saklanır. İçindeki arm64 IPA kurulmadan önce kişisel bir Apple hesabıyla imzalanmalıdır. Windows’ta [Sideloadly](https://sideloadly.io/) gibi bir üçüncü taraf aracı kullanabilirsiniz. Hesap bilgilerinizi proje ekibiyle veya GitHub’la paylaşmayın. [Ücretsiz profil](https://developer.apple.com/help/account/basics/about-your-developer-account/) yedi gün geçerlidir. Kurulum ve imza yenileme internet gerektirir.
 
-**Android deneme paketi** · Android klasöründe Gradle ile `:app:assembleRelease -PiphoneTrial=true -Ptarget-platform=android-arm64` çalıştırıldığında ayrı uygulama kimliğine sahip, yerel test anahtarıyla imzalı **MirrorLine iPhone Test** üretilir. Aynı telefonda iki kaynak hizmetini eşzamanlı kullanmayın. Aktif sürümü kaldırmadan deneme boyunca geçici olarak durdurun.
+**Android deneme paketi** · Android klasöründe Gradle ile `:app:assembleRelease -PiphoneTrial=true -Ptarget-platform=android-arm64` çalıştırıldığında ayrı uygulama kimliğine sahip, yerel test anahtarıyla imzalı **MirrorLine+** üretilir. Aynı telefonda iki kaynak hizmetini eşzamanlı kullanmayın. Aktif sürümü kaldırmadan deneme boyunca geçici olarak durdurun.
 
 **Geliştiriciler için** · `flutter pub get`, `flutter test test/iphone_test.dart` ve macOS’ta `flutter build ios --simulator --debug` komutlarıyla deneyebilirsiniz. CI’da kullanılan `ML_SIM_CHECK` yalnızca simülatörde örnek bir Anahtar Zinciri kaydı oluşturur, okur ve siler.
 

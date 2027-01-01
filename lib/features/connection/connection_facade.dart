@@ -37,23 +37,25 @@ import 'package:mirrorline/features/pairing/pairing_facade.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/sms/sms_facade.dart';
 import 'package:uuid/uuid.dart';
+
 import 'dart:io';
 
 /// Sends a single mirrored/peer message, queuing it locally if the socket
 /// isn't currently writable. Implemented by ConnectionFacade (see
 /// [ConnectionFacade.sendOrQueue]) so CallFacade/SmsFacade never need
 /// their own view of the socket.
-typedef SendOrQueue =
-    Future<bool> Function(String type, Map<String, dynamic> payload);
+typedef SendOrQueue = Future<bool> Function(
+  String type,
+  Map<String, dynamic> payload,
+);
 
 /// Shows (or replaces, by id) a local notification.
-typedef ShowNotification =
-    Future<void> Function({
-      required int id,
-      required String title,
-      required String body,
-      NotificationPayload? payload,
-    });
+typedef ShowNotification = Future<void> Function({
+  required int id,
+  required String title,
+  required String body,
+  NotificationPayload? payload,
+});
 
 final iphoneOnlineProvider = StateProvider<bool>((_) => false);
 
@@ -97,7 +99,8 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   SecretKey? _key;
   Timer? _healthTimer;
   bool _connecting = false;
-  bool _refreshing = false;
+  Completer<void>? _refreshCompletion;
+  bool _refreshAgain = false;
   bool _scanning = false;
   bool _telephonyHandlerRegistered = false;
   String? _lastDiscoveredIp;
@@ -345,42 +348,63 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   /// Reloads peer info and (re)starts role-specific networking machinery.
   /// Call after pairing, role changes or resets, and also called
   /// periodically by _healthTimer as a self-healing check.
-  Future<void> refresh() async {
-    if (_refreshing) return;
-    _refreshing = true;
+  Future<void> refresh() {
+    final active = _refreshCompletion;
+    if (active != null) {
+      // A role/permission change can arrive while startup is loading the
+      // old peer. Do not silently discard the newer request.
+      _refreshAgain = true;
+      return active.future;
+    }
+    final completion = _refreshCompletion = Completer<void>();
+    unawaited(_drainRefresh(completion));
+    return completion.future;
+  }
+
+  Future<void> _drainRefresh(Completer<void> completion) async {
     try {
-      try {
-        _peer = await _peerDao.getPeer();
-        _key = await KeyStore.getPeerKey();
-      } catch (e) {
-        _logger.e('Failed to load peer info: $e');
-        return;
-      }
-
-      final statusNotifier = _ref.read(connectionStatusProvider.notifier);
-      // Use getAllLocalIps for VPN support: collects WiFi + VPN TUN + etc.
-      final allIps = await PeerDiscovery().getAllLocalIps();
-      _allLocalIps = allIps.map((e) => e.ip).toList();
-      statusNotifier.setLocalIp(allIps.isNotEmpty ? allIps.first.ip : null);
-      statusNotifier.setPeerIp(_peer?.ip);
-
-      if (_peer == null || _key == null) {
-        _logger.w('No peer info or key found. Waiting for pairing.');
-        await _stopMachinery();
-        return;
-      }
-
-      try {
-        if (isSource) {
-          await _startAsSource();
-        } else {
-          await _startAsMain();
-        }
-      } catch (e) {
-        _logger.e('Failed to start networking: $e');
-      }
+      do {
+        _refreshAgain = false;
+        await _refreshOnce();
+      } while (_refreshAgain && !_disposed);
+      completion.complete();
+    } catch (error, stack) {
+      completion.completeError(error, stack);
     } finally {
-      _refreshing = false;
+      _refreshCompletion = null;
+    }
+  }
+
+  Future<void> _refreshOnce() async {
+    try {
+      _peer = await _peerDao.getPeer();
+      _key = await KeyStore.getPeerKey();
+    } catch (e) {
+      _logger.e('Failed to load peer info: $e');
+      return;
+    }
+
+    final statusNotifier = _ref.read(connectionStatusProvider.notifier);
+    // Use getAllLocalIps for VPN support: collects WiFi + VPN TUN + etc.
+    final allIps = await PeerDiscovery().getAllLocalIps();
+    _allLocalIps = allIps.map((e) => e.ip).toList();
+    statusNotifier.setLocalIp(allIps.isNotEmpty ? allIps.first.ip : null);
+    statusNotifier.setPeerIp(_peer?.ip);
+
+    if (_peer == null || _key == null) {
+      _logger.w('No peer info or key found. Waiting for pairing.');
+      await _stopMachinery();
+      return;
+    }
+
+    try {
+      if (isSource) {
+        await _startAsSource();
+      } else {
+        await _startAsMain();
+      }
+    } catch (e) {
+      _logger.e('Failed to start networking: $e');
     }
   }
 
