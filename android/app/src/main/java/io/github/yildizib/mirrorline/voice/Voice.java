@@ -284,7 +284,7 @@ public final class Voice {
             return false;
         }
     }
-    static boolean acceptDesktop(String id,javax.net.ssl.SSLSocket socket) {
+    static boolean acceptDesktop(String id,javax.net.ssl.SSLSocket socket,javax.net.ssl.SSLSocket owner,boolean iphone) {
         if(!available()||!phoneRinging||current!=null||!visible()
                 ||!permitted(Manifest.permission.ANSWER_PHONE_CALLS)||!authorized()) {
             if(watching && !authorized())startupCheck();
@@ -293,17 +293,18 @@ public final class Voice {
         Session s=new Session(id,null,generation);
         current=s;
         try {
-            show(s,"Windows ile ses bağlantısı kuruluyor");
+            s.controlOwner=owner;
+            show(s,(iphone?"iPhone":"Windows")+" ile ses bağlantısı kuruluyor");
             s.acceptDesktop(socket);
             return true;
-        }catch(Exception e){s.stop("Bilgisayar ses bağlantısı kurulamadı.");return false;}
+        }catch(Exception e){s.stop("Ses bağlantısı kurulamadı.");return false;}
     }
     static boolean busyForDesktopSettings(){
         return phoneRinging || current!=null;
     }
-    static void stopDesktop(){
+    static void stopDesktop(javax.net.ssl.SSLSocket owner){
         Session s=current;
-        if(s!=null && s.isDesktop())s.stop(null);
+        if(owner!=null && s!=null && s.controlOwner==owner)s.stop(null);
     }
     static boolean stillRinging(Session s) {
         return current==s && !s.closed.get() && phoneRinging && s.generation==generation;

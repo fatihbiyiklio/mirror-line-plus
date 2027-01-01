@@ -206,6 +206,9 @@ class TelephonyChannel {
     }
   }
 
+  static Future<Map<String, dynamic>> iphoneStatus() async =>
+      await _channel.invokeMapMethod<String, dynamic>('iosStatus') ?? {};
+
   static Future<Map<String, dynamic>> desktopStatus() async =>
       await _channel.invokeMapMethod<String, dynamic>('deskStatus') ?? {};
 

@@ -35,6 +35,7 @@ final class Session {
     private volatile long lastSent, lastReceived;
     private Shizuku.UserServiceArgs args;
     private Link.Invitation target;
+    SSLSocket controlOwner;
     private SSLSocket desktop;
     boolean isDesktop(){return desktop!=null;}
     void acceptDesktop(SSLSocket connection) {

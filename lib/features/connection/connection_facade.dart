@@ -419,6 +419,9 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   Future<void> _startAsSource() async {
     await TelephonyChannel.invokeAction('voiceStandby', {'enabled': 'false'});
     final peer = _peer!;
+    await TelephonyChannel.invokeAction('iosRun', {
+      'binding': await KeyStore.getSelfId() ?? '',
+    });
     await TelephonyChannel.invokeAction('deskRun', {
       'binding': peer.publicKey.isEmpty ? '' : '${peer.id}.${peer.publicKey}',
     });
@@ -477,6 +480,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   }
 
   Future<void> _startAsMain() async {
+    await TelephonyChannel.invokeAction('iosRun', {'binding': ''});
     await TelephonyChannel.invokeAction('deskRun', {'binding': ''});
     await TelephonyChannel.invokeAction('voiceWatch', {'enabled': 'false'});
     final peer = _peer!;
@@ -1202,9 +1206,10 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Future<void> _desktopRequest(Map data) async {
-    if (!isSource || !_hasCompletedRemotePeer) return;
+    if (!isSource) return;
     final id = data['id'] as String;
     final sid = data['sid'] as String;
+    if (!_hasCompletedRemotePeer && !sid.startsWith('i')) return;
     final op = data['op'] as String;
     if (id.isEmpty ||
         id.length > 128 ||
@@ -1512,7 +1517,11 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Future<bool> _sendOrQueue(String type, Map<String, dynamic> payload) async {
-    if (isSource) _devices.publish(type, payload);
+    if (isSource) {
+      _devices.publish(type, payload);
+      // Never queue pre-pairing events for a future Android handset.
+      if (!_hasCompletedRemotePeer) return false;
+    }
     final sent =
         _canControl && await _socketManager!.sendMessage(type, payload);
     if (!sent) {
@@ -1636,6 +1645,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Future<void> _stopMachinery() async {
+    await TelephonyChannel.invokeAction('iosRun', {'binding': ''});
     await TelephonyChannel.invokeAction('deskRun', {'binding': ''});
     await TelephonyChannel.invokeAction('voiceWatch', {'enabled': 'false'});
     await TelephonyChannel.invokeAction('voiceReset');

@@ -1,0 +1,418 @@
+import 'dart:async';
+import 'dart:io';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:uuid/uuid.dart';
+import 'wire.dart';
+
+const _bridge = MethodChannel('mirrorline/iphone');
+const _storage = FlutterSecureStorage(
+  iOptions: IOSOptions(
+    accessibility: KeychainAccessibility.first_unlock_this_device,
+  ),
+);
+const _linkKey = 'mirrorline.ios.source.v1';
+
+class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
+  PhoneLink? _link;
+  String? _host;
+  SecureSocket? _control, _audio;
+  Timer? _retry, _ping;
+  Feed feed = Feed();
+  int _generation = 0;
+  int access = 0;
+  bool online = false, loading = true, joining = false;
+  String? proof, error;
+  String name = 'Android';
+  String? callId;
+  bool live = false,
+      shared = false,
+      muted = false,
+      speaker = false,
+      ending = false;
+  bool get paired => _link != null;
+  bool _foreground = true;
+  bool _disposed = false;
+  String? get currentCall => callId ?? feed.ringing;
+  String get caller {
+    final row = feed.items['1/$currentCall'];
+    final title = row?['title'] ?? '';
+    return title != '' ? title : 'Bilinmeyen numara';
+  }
+
+  Future<void> start() async {
+    WidgetsBinding.instance.addObserver(this);
+    _bridge.setMethodCallHandler(_nativeEvent);
+    try {
+      final saved = await _storage.read(key: _linkKey);
+      if (saved != null) _link = PhoneLink.parse(saved, saved: true);
+    } catch (_) {
+      error = 'Eşleşme okunamadı. Telefonun kilidini açıp tekrar dene.';
+    }
+    if (_disposed) return;
+    loading = false;
+    notifyListeners();
+    if (paired) unawaited(connect());
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    _foreground = state == AppLifecycleState.resumed;
+    if (_foreground && paired && callId == null && !joining) {
+      if (online) {
+        _send({'op': 'ping'});
+      } else {
+        unawaited(connect());
+      }
+    }
+  }
+
+  void _send(Json message) {
+    if (!online || _control == null) throw const SocketException('Çevrimdışı');
+    _control!.add(packet(message));
+  }
+
+  Future<void> scan(String raw) async {
+    if (paired || joining) return;
+    try {
+      final link = PhoneLink.parse(raw);
+      await connect(link);
+    } on FormatException {
+      error = 'Ayarlar → iPhone bağlantısı ekranındaki QR kodunu tara.';
+      notifyListeners();
+    }
+  }
+
+  Future<void> connect([PhoneLink? invitation]) async {
+    final link = invitation ?? _link;
+    if (link == null || joining || online || _disposed) return;
+    _retry?.cancel();
+    final epoch = ++_generation;
+    joining = true;
+    error = null;
+    notifyListeners();
+    SecureSocket? socket;
+    try {
+      String? host;
+      Future<void> tryAddresses(Iterable<String> addresses) async {
+        for (final ip in addresses.where(localIP).take(6)) {
+          if (epoch != _generation) return;
+          try {
+            socket = await link.dial(ip);
+            host = ip;
+            return;
+          } on IOException {
+            continue;
+          }
+        }
+      }
+
+      await tryAddresses(link.hosts);
+      if (socket == null && invitation == null && epoch == _generation) {
+        final found = await _bridge
+            .invokeListMethod<String>('discover')
+            .timeout(const Duration(seconds: 5));
+        await tryAddresses(found ?? []);
+      }
+      if (epoch != _generation) {
+        socket?.destroy();
+        return;
+      }
+      final client = socket;
+      if (client == null) throw const SocketException('Ağ bulunamadı');
+      _control = client;
+      final input = Reader(client);
+      if (invitation != null) {
+        proof = link.proof;
+        notifyListeners();
+      }
+      client.add(
+        packet({
+          'op': invitation == null ? 'open' : 'pair',
+          'token': link.token,
+          'history': 1,
+          if (invitation != null) 'nonce': link.nonce,
+        }),
+      );
+      final hello = await input.message().timeout(
+        Duration(seconds: invitation == null ? 7 : 65),
+      );
+      if (hello['type'] != 'ready') throw const FormatException();
+      if (epoch != _generation) return;
+      final saved = link.remember(host!);
+      if (invitation != null || host != link.hosts.first) {
+        await _storage.write(key: _linkKey, value: saved);
+      }
+      if (epoch != _generation) return;
+      _link = PhoneLink.parse(saved, saved: true);
+      _host = host;
+      name = hello['phoneName'] ?? 'Android';
+      access = hello['access'] as int;
+      // The source snapshot is authoritative. Never re-alert historical events.
+      feed = Feed();
+      online = true;
+      joining = false;
+      proof = null;
+      notifyListeners();
+      _ping = Timer.periodic(const Duration(seconds: 12), (_) {
+        if (online && epoch == _generation) _send({'op': 'ping'});
+      });
+      while (epoch == _generation) {
+        final message = await input.message().timeout(
+          const Duration(seconds: 36),
+        );
+        if (epoch != _generation) break;
+        final last = feed.ringing;
+        feed.update(message);
+        if (message['receipt'] != null) {
+          _send({'op': 'received', 'receipt': message['receipt']});
+        }
+        if (message['type'] == 'history_failed') {
+          error = 'Geçmiş tam alınamadı.';
+        }
+        if (message['type'] == 'notification_result') {
+          error = message['data']['ok'] == true
+              ? 'Yanıt iletildi.'
+              : 'Yanıt süresi doldu.';
+        }
+        if (message['type'] == 'sms_status' &&
+            message['data']['status'] == 'failed') {
+          error = 'SMS gönderilemedi.';
+        }
+        if (last != feed.ringing) {
+          if (feed.ringing != null) {
+            await _bridge.invokeMethod('ring', {
+              'id': feed.ringing,
+              'name': caller,
+            });
+          } else if (callId == null) {
+            await _endNative();
+          }
+        }
+        if (message['type'] != 'pong') notifyListeners();
+      }
+    } catch (_) {
+      if (epoch == _generation) {
+        error = paired
+            ? 'Bağlantı kesildi. Aynı Wi-Fi ağında yeniden denenecek.'
+            : 'Eşleşme tamamlanmadı. Yerel ağ iznini ve QR kodunun süresini kontrol et.';
+      }
+    } finally {
+      socket?.destroy();
+      if (epoch == _generation) {
+        _reset();
+        notifyListeners();
+        if (paired) {
+          _retry = Timer(const Duration(seconds: 6), () {
+            if (_foreground) unawaited(connect());
+          });
+        }
+      }
+    }
+  }
+
+  void _reset() {
+    _control?.destroy();
+    _control = null;
+    _ping?.cancel();
+    _retry?.cancel();
+    joining = false;
+    proof = null;
+    online = false;
+    if (currentCall != null) unawaited(_endNative());
+    feed.disconnected();
+    _endAudio();
+  }
+
+  Future<void> forget() async {
+    _generation++;
+    _reset();
+    _link = null;
+    feed = Feed();
+    access = 0;
+    error = null;
+    name = 'Android';
+    await _storage.delete(key: _linkKey);
+    if (!_disposed) notifyListeners();
+  }
+
+  void dismiss() {
+    error = null;
+    notifyListeners();
+  }
+
+  void sendText(String address, String text, {String? key}) {
+    if (!online || text.trim().isEmpty) return;
+    final id = const Uuid().v4();
+    if (key != null) {
+      final reply = feed.replies[key];
+      if (reply == null || access & 4 == 0) {
+        error = 'Bu bildirime artık yanıt verilemiyor.';
+      } else {
+        _send({'op': 'reply', 'id': id, ...reply, 'text': text});
+        error = 'Yanıt telefona gönderildi.';
+      }
+    } else if (access & 2 != 0) {
+      _send({'op': 'sms', 'id': id, 'address': address, 'text': text});
+      error = 'SMS isteği telefona gönderildi.';
+    }
+    notifyListeners();
+  }
+
+  Future<dynamic> _nativeEvent(MethodCall call) async {
+    if (_disposed) return;
+    if (call.method == 'mic') {
+      if (live && !ending && call.arguments is Uint8List) {
+        final data = call.arguments as Uint8List;
+        if (data.length == 640) {
+          final frame = Uint8List(641)..[0] = 1;
+          if (!muted) frame.setRange(1, 641, data);
+          _audio?.add(frame);
+        }
+      }
+      return;
+    }
+    final id = call.arguments;
+    if (call.method == 'mute') {
+      muted = id == true;
+      notifyListeners();
+      return;
+    }
+    if (id == null || id != currentCall) return;
+    switch (call.method) {
+      case 'answer':
+        unawaited(_accept(id));
+      case 'end':
+        if (callId == null) {
+          reject();
+        } else {
+          hangup();
+        }
+      case 'interrupted':
+        _endAudio();
+        error = 'Ses durdu. Android telefonu kontrol et.';
+        notifyListeners();
+    }
+  }
+
+  Future<void> answer() async {
+    if (!online || callId != null || feed.ringing == null) return;
+    await _bridge.invokeMethod('answer', feed.ringing);
+  }
+
+  void reject() {
+    if (online && callId == null && feed.ringing != null) {
+      _send({'op': 'reject', 'id': feed.ringing});
+      feed.ringing = null;
+      unawaited(_endNative());
+      notifyListeners();
+    }
+  }
+
+  Future<void> _accept(String id) async {
+    if (!online || callId != null || feed.ringing != id) return;
+    callId = id;
+    ending = false;
+    notifyListeners();
+    final epoch = _generation;
+    SecureSocket? socket;
+    try {
+      final link = _link!;
+      socket = await link.dial(_host!);
+      if (epoch != _generation || callId != id || ending || feed.ringing != id) {
+        return;
+      }
+      _audio = socket;
+      socket.add(packet({'op': 'answer', 'token': link.token, 'id': id}));
+      socket.add([1]);
+      final stream = Reader(socket);
+      final route =
+          (await stream.take(1).timeout(const Duration(seconds: 18))).first;
+      if ((route != 1 && route != 3) || callId != id) {
+        throw const FormatException();
+      }
+      shared = route == 1;
+      live = true;
+      notifyListeners();
+      while (identical(_audio, socket)) {
+        final kind =
+            (await stream.take(1).timeout(const Duration(seconds: 6))).first;
+        if (kind == 4 && ending) break;
+        if (kind != 1) throw const FormatException();
+        final pcm = await stream.take(640).timeout(const Duration(seconds: 5));
+        if (!ending && callId == id) await _bridge.invokeMethod('play', pcm);
+      }
+    } catch (_) {
+      if (callId == id) {
+        error = live
+            ? 'Ses kesildi. Android telefonu kontrol et.'
+            : 'Ses açılamadı. Shizuku ve arama izinlerini kontrol et.';
+      }
+    } finally {
+      socket?.destroy();
+      if (callId == id && epoch == _generation) {
+        feed.ringing = null;
+        _endAudio();
+        await _endNative();
+        if (!_disposed) notifyListeners();
+      }
+    }
+  }
+
+  void hangup() {
+    if (ending) return;
+    if (!live) {
+      _endAudio();
+      unawaited(_endNative());
+      notifyListeners();
+      return;
+    }
+    ending = true;
+    muted = true;
+    _audio?.add([2]);
+    notifyListeners();
+    final active = _audio;
+    Timer(const Duration(seconds: 4), () {
+      if (identical(_audio, active) && ending) active?.destroy();
+    });
+  }
+
+  void _endAudio() {
+    _audio?.destroy();
+    _audio = null;
+    callId = null;
+    live = ending = speaker = muted = shared = false;
+  }
+
+  Future<void> _endNative() async {
+    try {
+      await _bridge.invokeMethod('finish');
+    } on PlatformException {
+      return;
+    }
+  }
+
+  Future<void> toggleMute() async {
+    muted = !muted;
+    notifyListeners();
+    await _bridge.invokeMethod('mute', muted);
+  }
+
+  Future<void> toggleSpeaker() async {
+    speaker = await _bridge.invokeMethod<bool>('speaker', !speaker) ?? false;
+    if (!_disposed) notifyListeners();
+  }
+
+  Future<bool> microphone() async =>
+      await _bridge.invokeMethod<bool>('permission') ?? false;
+  @override
+  void dispose() {
+    _disposed = true;
+    _generation++;
+    _reset();
+    WidgetsBinding.instance.removeObserver(this);
+    _bridge.setMethodCallHandler(null);
+    super.dispose();
+  }
+}

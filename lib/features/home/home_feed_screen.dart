@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_surface.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -148,10 +149,13 @@ class _FeedTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           child: Row(
             children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: colorScheme.primaryContainer,
-                child: Icon(icon, color: colorScheme.primary),
+              EventIcon(
+                item is CallFeedItem
+                    ? 1
+                    : item is SmsFeedItem
+                    ? 2
+                    : 3,
+                icon: icon,
               ),
               const SizedBox(width: AppSpacing.md),
               Expanded(

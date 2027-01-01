@@ -1,0 +1,41 @@
+name: iPhone simulator
+on:
+  push:
+    branches: [feature/iphone-local]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  simulator:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version && xcodebuild -version && flutter pub get
+      - run: flutter build ios --simulator --debug --no-codesign
+      - name: Launch iPhone and inspect first screen
+        shell: bash
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"];print(next(x["udid"] for runtime in sorted(d,reverse=True) if "iOS" in runtime for x in d[runtime] if x["name"].startswith("iPhone")))')
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
+          xcrun simctl launch "$device" io.github.fatihbiyiklio.mirrorline.plus
+          sleep 12
+          xcrun simctl io "$device" screenshot iphone.png
+          xcrun simctl terminate "$device" io.github.fatihbiyiklio.mirrorline.plus
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: iphone-launch
+          path: iphone.png
+          retention-days: 3

@@ -14,70 +14,97 @@ import java.util.concurrent.*;
 import javax.net.ssl.*;
 import org.json.JSONObject;
 
-// Independent secondary endpoint. This listener never replaces the handset socket.
-// Device consent is scoped to the SIM phone's current pairing. No shared secrets
-// are sent over an unpinned connection or included in the diagnostic stream.
+/** Windows and iPhone keep independent grants, sessions and TLS identities.
+ * A session id routes replies only to the endpoint that made the request. */
 public final class Desktop {
     private Desktop(){}
-    static final int PORT=45679;
-    static final int CALL=1,SMS=2,NOTES=4;
-    private static final SecureRandom random=new SecureRandom();
-    private static final Semaphore slots=new Semaphore(5);
-    private static final ExecutorService writer=Executors.newSingleThreadExecutor();
-    private static final ExecutorService setup=Executors.newSingleThreadExecutor();
-    private static final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
-    private static final ArrayDeque<String> inbox=new ArrayDeque<>();
-    private static MethodChannel channel;
-    private static Context app;
-    private static SharedPreferences prefs;
-    private static Wifi.Identity identity;
-    private static String owner="", code="", failure="";
-    private static int access,attempts,sequence;
-    private static long expires,lease;
-    private static DatagramSocket discovery;
-    private static android.net.wifi.WifiManager.MulticastLock multicast;
-    private static void log(String text){android.util.Log.i("MirrorLineDesk",text);}
-    private static boolean opening;
-    private static SSLServerSocket listener;
-    private static SSLSocket control, waiting;
-    private static String waitId="", waitTag="";
-    private static String session="";
-    private static final String CHARSET="0123456789ABCDEF";
-    private static String hex(byte[] data) {
+    private static final Endpoint windows=new Endpoint(false,45679);
+    public static final Endpoint ios=new Endpoint(true,45680);
+    public static void init(Context app,MethodChannel events){
+        windows.init(app,events);ios.init(app,events);
+    }
+    public static Endpoint forSession(String sid){return sid.startsWith("i")?ios:windows;}
+    public static void run(String binding){windows.run(binding);}
+    public static Map<String,Object> status(){return windows.status();}
+    public static void cancel(){windows.cancel();}
+    public static boolean pair(int mask){return windows.pair(mask);}
+    public static boolean setAccess(int mask){return windows.setAccess(mask);}
+    public static void forget(){windows.forget();}
+    public static boolean current(String sid){return forSession(sid).current(sid);}
+    public static boolean accept(String sid,String id,String tag){return forSession(sid).accept(sid,id,tag);}
+    public static void history(String sid,String kind,String data,MethodChannel.Result result){
+        forSession(sid).history(sid,kind,data,result);
+    }
+    public static boolean send(String type,String payload){
+        boolean sent=windows.send(type,payload);
+        return ios.send(type,payload)||sent;
+    }
+    public static final class Endpoint {
+    private final boolean iphone;
+    private final int port;
+    private final PhoneDiscovery bonjour=new PhoneDiscovery();
+    private String candidate="",approved="";
+    private Endpoint(boolean iphone,int port){this.iphone=iphone;this.port=port;}
+    public synchronized boolean voiceEnabled(){return paired()&&(access&CALL)!=0;}
+    final int CALL=1,SMS=2,NOTES=4;
+    private final SecureRandom random=new SecureRandom();
+    private final Semaphore slots=new Semaphore(5);
+    private final ExecutorService writer=Executors.newSingleThreadExecutor();
+    private final ExecutorService setup=Executors.newSingleThreadExecutor();
+    private final ScheduledExecutorService timer=Executors.newSingleThreadScheduledExecutor();
+    private final ArrayDeque<String> inbox=new ArrayDeque<>();
+    private MethodChannel channel;
+    private Context app;
+    private SharedPreferences prefs;
+    private Wifi.Identity identity;
+    private String owner="", code="", failure="";
+    private int access,attempts,sequence;
+    private long expires,lease;
+    private DatagramSocket discovery;
+    private android.net.wifi.WifiManager.MulticastLock multicast;
+    private void log(String text){android.util.Log.i("MirrorLineDesk",text);}
+    private boolean opening;
+    private SSLServerSocket listener;
+    private SSLSocket control, waiting;
+    private String waitId="", waitTag="";
+    private String session="";
+    private final String CHARSET="0123456789ABCDEF";
+    private String hex(byte[] data) {
         StringBuilder result=new StringBuilder();
         for(byte b:data)result.append(CHARSET.charAt((b&255)>>4)).append(CHARSET.charAt(b&15));
         return result.toString();
     }
-    private static byte[] digest(String text) throws Exception {
+    private byte[] digest(String text) throws Exception {
         return MessageDigest.getInstance("SHA-256").digest(text.getBytes(StandardCharsets.UTF_8));
     }
-    private static boolean same(String a,String b){
+    private boolean same(String a,String b){
         return MessageDigest.isEqual(a.getBytes(StandardCharsets.UTF_8),b.getBytes(StandardCharsets.UTF_8));
     }
-    private static void close(Closeable socket) {
+    private void close(Closeable socket) {
         if(socket!=null)try{socket.close();}catch(Exception ignored){}
     }
-    public static synchronized void init(Context context,MethodChannel events){
+    public synchronized void init(Context context,MethodChannel events){
         app=context;channel=events;
-        prefs=context.getSharedPreferences("desktop_v1",Context.MODE_PRIVATE);
+        prefs=context.getSharedPreferences(iphone ? "iphone_v1" : "desktop_v1",Context.MODE_PRIVATE);
     }
-    private static boolean paired(){
+    private boolean paired(){
         return !owner.isEmpty() && owner.equals(prefs.getString("owner",""))
                 && !prefs.getString("digest","").isEmpty();
     }
-    private static boolean pending(){
+    private boolean pending(){
         return !code.isEmpty() && attempts<5 && SystemClock.elapsedRealtime()<expires;
     }
-    private static void clearSession(){
+    private void clearSession(){
         if(control!=null)log("disconnected");
         session="";
         SSLSocket old=control, guest=waiting;
         control=waiting=null;
         waitId=waitTag="";
-        Voice.main.post(Voice::stopDesktop);
+        Voice.main.post(()->Voice.stopDesktop(old));
         setup.execute(()->{close(guest);close(old);});
     }
-    private static void stopListener() {
+    private void stopListener() {
+        if(iphone) bonjour.stop();
         if(discovery!=null)discovery.close();
         discovery=null;
         releaseMulticast();
@@ -85,7 +112,7 @@ public final class Desktop {
         listener=null;
         close(old);
     }
-    public static synchronized void run(String binding) {
+    public synchronized void run(String binding) {
         if(!owner.equals(binding)){
             clearSession();stopListener();inbox.clear();
             owner=binding;code="";failure="";
@@ -94,13 +121,13 @@ public final class Desktop {
         }
         start();
     }
-    public static synchronized void forget(){
+    public synchronized void forget(){
         code="";access=0;failure="";
         prefs.edit().clear().apply();
         clearSession();stopListener();inbox.clear();
     }
     // Only an explicit action in the local Android settings can change grants.
-    public static synchronized boolean setAccess(int mask){
+    public synchronized boolean setAccess(int mask){
         if(!paired()||mask<0||mask>7||waiting!=null||Voice.busyForDesktopSettings())return false;
         if(access==mask)return true;
         if(!prefs.edit().putInt("access",mask).commit())return false;
@@ -113,21 +140,29 @@ public final class Desktop {
         log("access updated");
         return true;
     }
-    public static synchronized void cancel(){
+    public synchronized void cancel(){
         if(paired())return;
-        code="";access=0;stopListener();
+        code="";access=0;candidate="";approved="";notifyAll();stopListener();
     }
-    private static void releaseMulticast(){
+    private void releaseMulticast(){
         if(multicast!=null&&multicast.isHeld())multicast.release();
         multicast=null;
     }
-    private static void rotate(){
+    private void rotate(){
+        candidate=""; approved=""; notifyAll();
+        if(iphone){
+            byte[] nonce=new byte[32];
+            random.nextBytes(nonce);
+            code=hex(nonce);attempts=0;
+            expires=SystemClock.elapsedRealtime()+60000;
+            return;
+        }
         StringBuilder result=new StringBuilder();
         for(int i=0;i<8;i++)result.append(Pairing.ALPHABET.charAt(random.nextInt(Pairing.ALPHABET.length())));
         code=result.toString();attempts=0;
         expires=SystemClock.elapsedRealtime()+60000;
     }
-    public static synchronized boolean pair(int mask) {
+    public synchronized boolean pair(int mask) {
         if(owner.isEmpty()||paired()||!code.isEmpty()||mask<1||mask>7)return false;
         access=mask;failure="";
         rotate();
@@ -137,15 +172,15 @@ public final class Desktop {
             multicast.acquire();
         }catch(Exception ignored){}
         start();
-        timer.schedule(Desktop::expire,3,TimeUnit.SECONDS);
+        timer.schedule(this::expire,3,TimeUnit.SECONDS);
         return true;
     }
-    private static synchronized void expire(){
+    private synchronized void expire(){
         if(code.isEmpty()||paired())return;
         if(SystemClock.elapsedRealtime()>=lease)cancel();
-        else timer.schedule(Desktop::expire,3,TimeUnit.SECONDS);
+        else timer.schedule(this::expire,3,TimeUnit.SECONDS);
     }
-    public static synchronized Map<String,Object> status() {
+    public synchronized Map<String,Object> status() {
         long now=SystemClock.elapsedRealtime();
         if(!code.isEmpty()&&!paired()){
             if(now>=lease)cancel();
@@ -161,29 +196,56 @@ public final class Desktop {
         if(!code.isEmpty()){
             map.put("generating",true);
             map.put("left",Math.max(0,(expires-now+999)/1000));
-            if(pending()&&identity!=null&&listener!=null)map.put("code",code);
+            if(pending()&&identity!=null&&listener!=null){
+                if(iphone){
+                    if(!candidate.isEmpty())map.put("verify",candidate.substring(0,6));
+                    else try {
+                        List<String> hosts=new ArrayList<>();
+                        InetAddress ap=Hotspot.local(app.getSystemService(ConnectivityManager.class),null);
+                        if(ap!=null)hosts.add(ap.getHostAddress());
+                        try{
+                            InetAddress lan=new Wifi(app).local;
+                            if(lan instanceof Inet4Address && lan.isSiteLocalAddress())hosts.add(lan.getHostAddress());
+                        }catch(Exception ignored){}
+                        if(hosts.isEmpty())map.put("error","Wi-Fi veya mobil erişim noktasını aç.");
+                        else map.put("qr",new JSONObject().put("ml",1).put("hosts",new org.json.JSONArray(hosts))
+                            .put("pin",hex(identity.pin)).put("nonce",code).toString());
+                    }catch(Exception e){map.put("error","QR hazırlanamadı.");}
+                }else map.put("code",code);
+            }
             if(attempts>=5)map.put("error","Deneme sınırına ulaşıldı. Yeni kodu bekle.");
         }
         return map;
     }
-    private static void start() {
+    public synchronized boolean approve(String proof){
+        if(!iphone||!pending()||candidate.isEmpty()||!candidate.substring(0,6).equals(proof))return false;
+        approved=candidate;
+        notifyAll();
+        return true;
+    }
+    private void start() {
         if(opening||listener!=null||owner.isEmpty()||(!pending()&&!paired()))return;
         opening=true;
         setup.execute(()->{
             SSLServerSocket server=null;
             try {
-                Wifi.Identity keys=new Wifi.Identity("mirror-desktop-v1",false);
+                Wifi.Identity keys=new Wifi.Identity(iphone?"mirror-iphone-v1":"mirror-desktop-v1",false);
                 server=(SSLServerSocket)keys.tls.getServerSocketFactory().createServerSocket();
                 server.setEnabledProtocols(new String[]{"TLSv1.2"});
                 server.setReuseAddress(true);
-                server.bind(new InetSocketAddress("0.0.0.0",PORT),6);
-                synchronized(Desktop.class) {
+                server.bind(new InetSocketAddress("0.0.0.0",port),6);
+                synchronized(this) {
                     if(owner.isEmpty()||(!pending()&&!paired())){close(server);return;}
                     listener=server;identity=keys;failure="";
                 }
                 final SSLServerSocket bound=server;
+                if(iphone){
+                    synchronized(this){if(listener!=server)return;bonjour.start(app,port);}
+                    new Thread(()->listen(bound),"ml-iphone").start();
+                    return;
+                }
                 DatagramSocket udp=new DatagramSocket(Pairing.DISCOVERY);
-                synchronized(Desktop.class){
+                synchronized(this){
                     if(listener!=server){udp.close();return;}
                     discovery=udp;
                 }
@@ -192,14 +254,14 @@ public final class Desktop {
                 new Thread(()->listen(bound),"ml-desktop").start();
             } catch(Exception e){
                 close(server);
-                synchronized(Desktop.class){if(listener==server)stopListener();failure="Dinleyici açılamadı. Kodu iptal edip yeniden dene.";}
+                synchronized(this){if(listener==server)stopListener();failure="Dinleyici açılamadı. Kodu iptal edip yeniden dene.";}
                 log("setup failed "+e.getClass().getSimpleName());
-            } finally {synchronized(Desktop.class){opening=false;}}
+            } finally {synchronized(this){opening=false;}}
         });
     }
     // UDP advertises only a public certificate hash. Access always requires
     // J-PAKE or the authenticated reconnect credential inside pinned TLS.
-    private static void discover(DatagramSocket udp){
+    private void discover(DatagramSocket udp){
         byte[] buf=new byte[96];
         while(!udp.isClosed()){
             try{
@@ -210,7 +272,7 @@ public final class Desktop {
                 String request=new String(buf,0,query.getLength(),StandardCharsets.US_ASCII);
                 if(!request.matches("MLD1 [PR] [0-9A-F]{32}"))continue;
                 String pin;
-                synchronized(Desktop.class){
+                synchronized(this){
                     if(discovery!=udp||identity==null||!(request.charAt(5)=='P'?pending():paired()))continue;
                     pin=hex(identity.pin);
                 }
@@ -221,7 +283,7 @@ public final class Desktop {
             }catch(Exception ignored){}
         }
     }
-    private static boolean local(SSLSocket s){
+    private boolean local(SSLSocket s){
         InetAddress local=s.getLocalAddress(),peer=s.getInetAddress();
         if(!(peer instanceof Inet4Address)||!peer.isSiteLocalAddress()||local.equals(peer))return false;
         ConnectivityManager cm=app.getSystemService(ConnectivityManager.class);
@@ -229,7 +291,7 @@ public final class Desktop {
         try{Wifi wifi=new Wifi(app);return local.equals(wifi.local)&&wifi.sameLan(peer);}
         catch(Exception e){return false;}
     }
-    private static void listen(SSLServerSocket server){
+    private void listen(SSLServerSocket server){
         try{
             while(!server.isClosed()){
                 SSLSocket s=(SSLSocket)server.accept();
@@ -243,35 +305,35 @@ public final class Desktop {
         }catch(IOException ignored){}
         finally{
             close(server);
-            synchronized(Desktop.class){
+            synchronized(this){
                 if(listener==server){stopListener();start();}
             }
         }
     }
-    private static JSONObject read(DataInputStream in) throws Exception{
+    private JSONObject read(DataInputStream in) throws Exception{
         int size=in.readInt();
         if(size<2||size>32768)throw new IOException();
         byte[] buf=new byte[size];in.readFully(buf);
         return new JSONObject(new String(buf,StandardCharsets.UTF_8));
     }
-    private static void write(SSLSocket s,String body)throws IOException{
+    private void write(SSLSocket s,String body)throws IOException{
         DataOutputStream out=new DataOutputStream(s.getOutputStream());
         byte[] b=body.getBytes(StandardCharsets.UTF_8);
         out.writeInt(b.length);out.write(b);out.flush();
     }
-    private static void enqueue(SSLSocket s,String body){
+    private void enqueue(SSLSocket s,String body){
         writer.execute(()->{
-            synchronized(Desktop.class){if(s!=control)return;}
+            synchronized(this){if(s!=control)return;}
             try{write(s,body);}catch(Exception e){close(s);}
         });
     }
-    private static int category(String type){
+    private int category(String type){
         if(type.startsWith("call_")||type.equals("answer")||type.equals("reject"))return CALL;
         if(type.startsWith("sms_")||type.equals("sms"))return SMS;
         if(type.startsWith("notification_")||type.equals("reply"))return NOTES;
         return 0;
     }
-    public static synchronized boolean send(String type,String payload){
+    public synchronized boolean send(String type,String payload){
         if(!paired()||(category(type)&access)==0||payload.length()>64000)return false;
         if(type.equals("notification_mirrored")||type.endsWith("_delete"))
             log(type+(control==null?" offline":" forwarded"));
@@ -305,14 +367,14 @@ public final class Desktop {
         return false;
     }
 
-    private static String phoneName(){
+    private String phoneName(){
         try{
             String name=android.provider.Settings.Global.getString(app.getContentResolver(),"device_name");
             if(name!=null&&!name.trim().isEmpty())return name.trim();
         }catch(Exception ignored){}
         return android.os.Build.MODEL;
     }
-    private static void replayDeletes(SSLSocket client){
+    private void replayDeletes(SSLSocket client){
         for(Map.Entry<String,?> saved:prefs.getAll().entrySet()){
             if(!saved.getKey().startsWith("receipt.")||!(saved.getValue() instanceof String))continue;
             String body=(String)saved.getValue();
@@ -323,14 +385,14 @@ public final class Desktop {
     }
     // Apply backpressure to history traffic. Live calls use the same writer,
     // but never have to wait behind an entire export of past events.
-    public static void history(String sid,String kind,String payload,MethodChannel.Result result){
+    public void history(String sid,String kind,String payload,MethodChannel.Result result){
         boolean end=kind.equals("history_done")||kind.equals("history_failed");
         if(!end&&!Arrays.asList("sms_history","call_history","notification_history").contains(kind)){
             result.success(false);return;
         }
         writer.execute(()->{
             SSLSocket client;
-            synchronized(Desktop.class){
+            synchronized(this){
                 client=current(sid)&&(end||(category(kind)&access)!=0)?control:null;
             }
             boolean sent=false;
@@ -352,27 +414,27 @@ public final class Desktop {
             Voice.main.post(()->result.success(ok));
         });
     }
-    private static void event(JSONObject data,String sid){
+    private void event(JSONObject data,String sid){
         Map<String,String> args=new HashMap<>();
         for(String key:new String[]{"op","id","address","text","packageName","target","tag","access"})
             args.put(key,data.optString(key,""));
         args.put("sid",sid);
         Voice.main.post(()->{
-            synchronized(Desktop.class){if(!sid.equals(session)||control==null)return;}
+            synchronized(this){if(!sid.equals(session)||control==null)return;}
             channel.invokeMethod("onDesktop",args);
         });
     }
-    public static synchronized boolean current(String sid) {
+    public synchronized boolean current(String sid) {
         return control!=null&&!sid.isEmpty()&&session.equals(sid);
     }
-    public static synchronized boolean accept(String sid,String id,String tag){
+    public synchronized boolean accept(String sid,String id,String tag){
         if(!current(sid)||waiting==null||!waitId.equals(id)||!waitTag.equals(tag))return false;
         SSLSocket s=waiting;waiting=null;
-        if(Voice.acceptDesktop(id,s))return true;
+        if(Voice.acceptDesktop(id,s,control,iphone))return true;
         setup.execute(()->close(s));
         return false;
     }
-    private static void serve(SSLServerSocket server,SSLSocket s)throws Exception{
+    private void serve(SSLServerSocket server,SSLSocket s)throws Exception{
         boolean handed=false;
         try{
             s.setSoTimeout(7000);s.setTcpNoDelay(true);
@@ -382,20 +444,35 @@ public final class Desktop {
             String op=first.optString("op"), challenge="";
             if(op.equals("pair")){
                 String leaf;
-                synchronized(Desktop.class){
+                synchronized(this){
                     if(listener!=server||!pending()||paired())return;
                     challenge=code;attempts++;leaf=hex(identity.pin);
                 }
-                Pairing.verify(s,true,challenge,leaf);
-                first=read(in);
-                if(!"enrol".equals(first.optString("op")))return;
+                if(iphone){
+                    if(!same(challenge,first.optString("nonce")))return;
+                }else{
+                    Pairing.verify(s,true,challenge,leaf);
+                    first=read(in);
+                    if(!"enrol".equals(first.optString("op")))return;
+                }
             }
             String token=first.optString("token");
             if(!token.matches("[0-9A-F]{64}"))return;
             String hash=hex(digest(token)),sid;
-            synchronized(Desktop.class){
+            synchronized(this){
                 if(listener!=server||owner.isEmpty())return;
                 if(op.equals("pair")){
+                    if(iphone){
+                        if(!candidate.isEmpty()||paired()||!same(challenge,code))return;
+                        candidate=hash;
+                        try {
+                            while(approved.isEmpty() && candidate.equals(hash) && listener==server
+                                && SystemClock.elapsedRealtime()<expires && SystemClock.elapsedRealtime()<lease)wait(500);
+                            if(!hash.equals(approved)||listener!=server)return;
+                        } finally {
+                            if(candidate.equals(hash)){candidate="";approved="";}
+                        }
+                    }
                     long now=SystemClock.elapsedRealtime();
                     if(paired()||now>=expires||now>=lease||!same(code,challenge))return;
                     code="";releaseMulticast();
@@ -410,14 +487,14 @@ public final class Desktop {
                     log("voice request");waiting=s;waitId=id;waitTag=UUID.randomUUID().toString();
                     first.put("tag",waitTag);handed=true;
                     timer.schedule(()->{
-                        synchronized(Desktop.class){if(waiting!=s)return;waiting=null;}
+                        synchronized(this){if(waiting!=s)return;waiting=null;}
                         close(s);
                     },6500,TimeUnit.MILLISECONDS);
                     event(first,session);return;
                 }
                 if(!op.equals("open")&&!op.equals("pair"))return;
                 if(control!=null)clearSession();
-                log("authenticated");control=s;sid=session=Integer.toString(++sequence);
+                log("authenticated");control=s;sid=session=(iphone?"i":"")+Integer.toString(++sequence);
                 boolean sync=first.optInt("history")==1;
                 enqueue(s,new JSONObject().put("type","ready").put("access",access)
                         .put("phoneName",phoneName()).put("history",1).toString());
@@ -435,7 +512,7 @@ public final class Desktop {
             s.setSoTimeout(45000);
             while(true){
                 JSONObject request=read(in);
-                synchronized(Desktop.class){
+                synchronized(this){
                     if(control!=s)return;
                     String action=request.optString("op");
                     if("ping".equals(action)){enqueue(s,"{\"type\":\"pong\"}");continue;}
@@ -449,8 +526,9 @@ public final class Desktop {
                 }
             }
         }finally{
-            synchronized(Desktop.class){if(control==s)clearSession();}
+            synchronized(this){if(control==s)clearSession();}
             if(!handed)close(s);
         }
     }
+}
 }

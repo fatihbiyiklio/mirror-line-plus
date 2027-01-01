@@ -17,7 +17,7 @@ abstract class AppRadius {
   static const double pill = 999;
 }
 
-const _seedColor = Color(0xFF6C63FF);
+const _seedColor = Color(0xFF007AFF);
 
 /// Success/warning roles Material's ColorScheme doesn't provide out of the
 /// box, kept as a proper ThemeExtension so they stay theme-aware (correct
@@ -132,6 +132,13 @@ ThemeData buildMirrorLineTheme(Brightness brightness) {
   final colorScheme = ColorScheme.fromSeed(
     seedColor: _seedColor,
     brightness: brightness,
+  ).copyWith(
+    surface: isDark ? const Color(0xFF000000) : const Color(0xFFF2F2F7),
+    surfaceContainerHigh: isDark ? const Color(0xFF1C1C1E) : Colors.white,
+    primary: isDark ? const Color(0xFF64B4FF) : const Color(0xFF0069DF),
+    onPrimary: isDark ? Colors.black : Colors.white,
+    onSurface: isDark ? Colors.white : const Color(0xFF121215),
+    onSurfaceVariant: isDark ? const Color(0xFFB3B3BC) : const Color(0xFF64646F),
   );
 
   return ThemeData(
@@ -179,9 +186,7 @@ ThemeData buildMirrorLineTheme(Brightness brightness) {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(AppRadius.sm),
-        ),
+        shape: const StadiumBorder(),
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
         textStyle: const TextStyle(fontWeight: FontWeight.w600),
       ),

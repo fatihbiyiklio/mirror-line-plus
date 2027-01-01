@@ -1,3 +1,4 @@
+import 'package:mirrorline/features/settings/iphone_pairing.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -102,6 +103,21 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
           localPairingIdentity: localPairingIdentity,
           localIp: status.localIp,
         ),
+        if (peer?.role == 'source') ...[
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.phone_iphone_rounded),
+              title: const Text('iPhone bağlantısı'),
+              subtitle: const Text('iPhone eşleştir veya yönet'),
+              trailing: const Icon(Icons.chevron_right_rounded),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const IphonePairing()),
+              ),
+            ),
+          ),
+        ],
         if (peer != null && peer.publicKey.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.lg),
           _PairedDeviceSection(

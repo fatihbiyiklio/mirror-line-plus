@@ -89,6 +89,13 @@ object MirrorLineChannel {
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "iosRun" -> { Desktop.ios.run(call.argument<String>("binding").orEmpty()); result.success(true) }
+                "iosStatus" -> result.success(Desktop.ios.status())
+                "iosPair" -> result.success(Desktop.ios.pair(call.argument<String>("access")?.toIntOrNull() ?: 0))
+                "iosApprove" -> result.success(Desktop.ios.approve(call.argument<String>("proof").orEmpty()))
+                "iosAccess" -> result.success(Desktop.ios.setAccess(call.argument<String>("access")?.toIntOrNull() ?: -1))
+                "iosForget" -> { Desktop.ios.forget(); result.success(true) }
+                "iosCancel" -> { Desktop.ios.cancel(); result.success(true) }
                 "deskRun" -> {
                     Desktop.run(call.argument<String>("binding").orEmpty())
                     result.success(true)
@@ -122,7 +129,7 @@ object MirrorLineChannel {
                 "voiceStandby" -> result.success(PairedService.setEnabled(
                     appContext, call.argument<String>("enabled") == "true"))
                 "voiceAuthorized" -> result.success(Voice.authorized())
-                "voiceWatch" -> result.success(Voice.watchService(call.argument<String>("enabled") == "true"))
+                "voiceWatch" -> result.success(Voice.watchService(call.argument<String>("enabled") == "true" || Desktop.ios.voiceEnabled()))
                 "voiceIncoming" -> result.success(Voice.incoming(
                     call.argument<String>("id").orEmpty(),
                     call.argument<String>("title").orEmpty(),

@@ -1,3 +1,4 @@
+import 'package:mirrorline/shared/mobile_surface.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -7,7 +8,7 @@ import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/pairing/role_selection_screen.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
-import 'package:mirrorline/core/theme/theme.dart';
+
 import 'package:mirrorline/features/calls/calls_screen.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
 import 'package:mirrorline/features/connection/widgets/connection_banner.dart';
@@ -146,68 +147,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final isConnected = ref.watch(connectionFacadeProvider);
-    final theme = Theme.of(context);
-    final status = theme.status;
     final l = AppLocalizations.of(context);
-
-    return Scaffold(
-      appBar: AppBar(
-        title: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(_tabTitle(l, _selectedIndex)),
-            const SizedBox(width: AppSpacing.sm),
-            AnimatedContainer(
-              duration: const Duration(milliseconds: 300),
-              width: 8,
-              height: 8,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: isConnected
-                    ? status.success
-                    : theme.colorScheme.outlineVariant,
-              ),
-            ),
-          ],
-        ),
-      ),
+    return MobileSurface(
+      index: _selectedIndex,
+      labels: List.generate(_pages.length, (i) => _tabTitle(l, i)),
+      connected: isConnected,
+      status: Localizations.localeOf(context).languageCode == 'tr'
+          ? (isConnected ? 'Bağlı' : 'Çevrimdışı')
+          : (isConnected ? 'Connected' : 'Offline'),
+      onTab: (i) => setState(() => _selectedIndex = i),
       body: Column(
         children: [
           ConnectionBanner(isConnected: isConnected),
           Expanded(
             child: IndexedStack(index: _selectedIndex, children: _pages),
-          ),
-        ],
-      ),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _selectedIndex,
-        onDestinationSelected: (index) =>
-            setState(() => _selectedIndex = index),
-        destinations: [
-          NavigationDestination(
-            icon: const Icon(Icons.dashboard_outlined),
-            selectedIcon: const Icon(Icons.dashboard_rounded),
-            label: l.navHome,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.call_outlined),
-            selectedIcon: const Icon(Icons.call_rounded),
-            label: l.navCalls,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.message_outlined),
-            selectedIcon: const Icon(Icons.message_rounded),
-            label: l.navSms,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.notifications_outlined),
-            selectedIcon: const Icon(Icons.notifications_rounded),
-            label: l.navNotifications,
-          ),
-          NavigationDestination(
-            icon: const Icon(Icons.settings_outlined),
-            selectedIcon: const Icon(Icons.settings_rounded),
-            label: l.navSettings,
           ),
         ],
       ),

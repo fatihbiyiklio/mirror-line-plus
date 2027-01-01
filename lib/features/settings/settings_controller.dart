@@ -84,6 +84,7 @@ class SettingsController {
     if (peer != null) await LiveAccess.clear(peer);
     await _ref.read(connectionFacadeProvider.notifier).stopAll();
     await TelephonyChannel.invokeAction('deskForget');
+    await TelephonyChannel.invokeAction('iosForget');
     await _ref.read(connectionFacadeProvider.notifier).clearQueue();
     await _ref.read(callFacadeProvider.notifier).removeAll();
     await _ref.read(smsFacadeProvider.notifier).removeAll();
