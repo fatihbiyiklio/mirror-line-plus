@@ -19,6 +19,7 @@ public final class CallService extends Binder {
     private volatile long lastRead, lastWrite;
     private AudioManager manager;
     private boolean ownsMode;
+    private boolean legacy;
     private Context audioContext;
     private String stage;
 
@@ -58,7 +59,7 @@ public final class CallService extends Binder {
         AudioRecord.Builder b=new AudioRecord.Builder().setContext(audioContext)
                 .setAudioSource(MediaRecorder.AudioSource.VOICE_DOWNLINK)
                 .setAudioFormat(AudioPipe.format(true));
-        redirect(b);
+        if(!legacy) redirect(b);
         return b;
     }
     private AudioTrack.Builder outputBuilder() throws Exception {
@@ -67,13 +68,21 @@ public final class CallService extends Binder {
         AudioFormat stereo=new AudioFormat.Builder().setSampleRate(16000)
                 .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                 .setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build();
-        AudioTrack.Builder b=new AudioTrack.Builder().setContext(audioContext)
+        AudioTrack.Builder b=new AudioTrack.Builder()
                 .setAudioAttributes(attrs.setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
                 .setAudioFormat(stereo)
                 .setBufferSizeInBytes(Math.max(8*Link.FRAME,AudioTrack.getMinBufferSize(
                         16000,AudioFormat.CHANNEL_OUT_STEREO,AudioFormat.ENCODING_PCM_16BIT)));
-        redirect(b);
+        if(!legacy) {
+            b.setContext(audioContext);
+            redirect(b);
+        }
         return b;
+    }
+    private AudioDeviceInfo rxDevice() throws IOException {
+        for(AudioDeviceInfo d:manager.getDevices(AudioManager.GET_DEVICES_INPUTS))
+            if(d.isSource() && d.getType()==AudioDeviceInfo.TYPE_TELEPHONY) return d;
+        throw new IOException("Telefon hattı ses girişi bulunamadı (RX).");
     }
     private AudioDeviceInfo txDevice() throws IOException {
         for(AudioDeviceInfo d:manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS))
@@ -82,8 +91,10 @@ public final class CallService extends Binder {
     }
     static final class Uplink extends AudioPipe.Hardware {
         final int requiredMode;
-        Uplink(boolean exclusive) {
+        final boolean legacy;
+        Uplink(boolean exclusive,boolean legacy) {
             requiredMode=exclusive ? AudioManager.MODE_CALL_REDIRECT : AudioManager.MODE_IN_CALL;
+            this.legacy=legacy;
         }
         private final byte[] stereo=new byte[Link.FRAME*2];
         private int frames;
@@ -91,17 +102,34 @@ public final class CallService extends Binder {
             AudioDeviceInfo d=output.getRoutedDevice();
             return d!=null && d.isSink() && d.getType()==AudioDeviceInfo.TYPE_TELEPHONY;
         }
+        private boolean routedFromLine() {
+            AudioDeviceInfo d=input.getRoutedDevice();
+            return d!=null && d.isSource() && d.getType()==AudioDeviceInfo.TYPE_TELEPHONY;
+        }
         void confirmRoute() throws IOException {
-            // Only silence is sent while Android is selecting the destination.
+            // No peer samples are sent or returned until both required routes
+            // have been verified. Only silence is sent while selecting TX.
             for(int i=0;i<12;i++) {
                 super.write(stereo);
-                if(routedToLine()) return;
+                if(CallUiPolicy.routesVerified(legacy, !legacy || routedFromLine(), routedToLine())) {
+                    android.util.Log.i("MirrorLineAudio",legacy?"legacy route RX+TX verified":"TX route verified");
+                    return;
+                }
                 SystemClock.sleep(10);
             }
-            throw new IOException("Samsung telefon hattı çıkışını seçmedi.");
+            String detail=legacy?"Android 12 ses yolu doğrulanamadı: RX="
+                    +(routedFromLine()?"hazır":"yok")+", TX="+(routedToLine()?"hazır":"yok")
+                    :"Telefon hattı çıkışı seçilemedi.";
+            android.util.Log.w("MirrorLineAudio",detail);
+            throw new IOException(detail);
+        }
+        @Override public void read(byte[] frame) throws IOException {
+            if(legacy && !routedFromLine()) throw new IOException("Telefon hattı RX yolu değişti.");
+            super.read(frame);
+            if(legacy && !routedFromLine()) throw new IOException("Telefon hattı RX yolu değişti.");
         }
         @Override public void write(byte[] frame) throws IOException {
-            if(frames++%8==0 && !routedToLine())
+            if((legacy || frames++%8==0) && !routedToLine())
                 throw new IOException("Telefon hattı ses yolu değişti.");
             Pcm.duplicateMono(frame,stereo);
             super.write(stereo);
@@ -110,9 +138,12 @@ public final class CallService extends Binder {
     private synchronized void check() throws Exception {
         stage="Hizmet kimliği";
         if (audioContext==null) audioContext=ownAudioContext();
-        if (audioContext.checkPermission("android.permission.CALL_AUDIO_INTERCEPTION",
-                android.os.Process.myPid(),android.os.Process.myUid())!=PackageManager.PERMISSION_GRANTED)
-            throw new IOException("Sistem Shizuku hizmetine görüşme sesi izni vermiyor.");
+        boolean modern=audioContext.checkPermission("android.permission.CALL_AUDIO_INTERCEPTION",
+                android.os.Process.myPid(),android.os.Process.myUid())==PackageManager.PERMISSION_GRANTED;
+        boolean capture=audioContext.checkPermission("android.permission.CAPTURE_AUDIO_OUTPUT",
+                android.os.Process.myPid(),android.os.Process.myUid())==PackageManager.PERMISSION_GRANTED;
+        boolean legacyGranted=CallUiPolicy.legacySourceSupported(Build.VERSION.SDK_INT,capture);
+        if(!modern && !legacyGranted) throw new IOException("Sistem Shizuku hizmetine görüşme sesi izni vermiyor.");
         stage="Ses hizmeti";
         if (manager==null) {
             // A standalone Shizuku service has no Application. AudioManager.setMode
@@ -124,10 +155,28 @@ public final class CallService extends Binder {
             manager=AudioManager.class.getConstructor(Context.class).newInstance(processContext);
         }
         stage="Hücresel destek";
-        if (!Boolean.TRUE.equals(AudioManager.class.getMethod("isPstnCallAudioInterceptable").invoke(manager)))
-            throw new IOException("Sistem ses yönlendirmeyi desteklemiyor");
-        AudioManager.class.getMethod("getCallDownlinkExtractionAudioRecord",AudioFormat.class);
-        AudioManager.class.getMethod("getCallUplinkInjectionAudioTrack",AudioFormat.class);
+        legacy=!modern;
+        if(modern) {
+            try {
+                if (!Boolean.TRUE.equals(AudioManager.class.getMethod("isPstnCallAudioInterceptable").invoke(manager)))
+                    throw new IOException("Sistem ses yönlendirmeyi desteklemiyor");
+                AudioManager.class.getMethod("getCallDownlinkExtractionAudioRecord",AudioFormat.class);
+                AudioManager.class.getMethod("getCallUplinkInjectionAudioTrack",AudioFormat.class);
+                AudioManager.class.getField("CALL_REDIRECT_PSTN");
+                AudioRecord.Builder.class.getMethod("setCallRedirectionMode",int.class);
+                AudioTrack.Builder.class.getMethod("setCallRedirectionMode",int.class);
+                AudioTrack.Builder.class.getMethod("setContext",Context.class);
+            } catch(Exception | LinkageError e) {
+                if(!legacyGranted) throw e;
+                legacy=true;
+            }
+        }
+        if(legacy) {
+            // Android 12 legacy path is shared mode only. Presence of physical
+            // telephony ports is checked here; actual routing is checked again
+            // after the user-approved SIM call is answered.
+            rxDevice();
+        }
         stage="Giriş yapılandırması";
         inputBuilder();
         stage="Çıkış yapılandırması";
@@ -139,7 +188,8 @@ public final class CallService extends Binder {
         check();
         if (manager.getMode()!=AudioManager.MODE_IN_CALL)
             throw new IOException("Önce normal bir SIM görüşmesi başlat.");
-        Uplink p=new Uplink(exclusive);
+        if(legacy && exclusive) throw new IOException("Android 12 yalnızca paylaşımlı ses yolu kullanabilir.");
+        Uplink p=new Uplink(exclusive,legacy);
         try {
             stage="SIM telefonundaki yerel ses yolları";
             // Ask Android to release the cellular call's local RX/TX patches.
@@ -155,10 +205,12 @@ public final class CallService extends Binder {
                 stage="Yönlendirme doğrulaması";
                 for(int attempt=0;attempt<30 && !correctMode(p);attempt++) SystemClock.sleep(40);
                 if(!correctMode(p))
-                    throw new IOException("Samsung yerel ses yollarını ayıramadı.");
+                    throw new IOException("Cihaz yerel ses yollarını ayıramadı.");
             }
             stage="Gelen ses (RX)";
             p.input=inputBuilder().build();
+            if(legacy && !p.input.setPreferredDevice(rxDevice()))
+                throw new IOException("Telefon hattı girişi reddedildi (RX).");
             stage="Giden ses (TX)";
             p.output=outputBuilder().build();
             if(!p.output.setPreferredDevice(txDevice()))

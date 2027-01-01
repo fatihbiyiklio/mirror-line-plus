@@ -116,7 +116,7 @@ public final class CallScreen extends Activity {
             }
         }
         String title=Voice.name(id);
-        if(title==null || title.isBlank())title="Bilinmeyen numara";
+        if(title==null || title.trim().isEmpty())title="Bilinmeyen numara";
         if(!TextUtils.equals(name.getText(),title)) {
             name.setText(title);
             int cp=title.codePointAt(0);

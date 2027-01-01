@@ -48,6 +48,17 @@ Cihazlar aynı Wi-Fi ağı veya SIM kartlı telefonun mobil erişim noktası üz
 
 APK, ARM64 işlemcili Android 9 ve üstünü hedefler. Android 13 ve üzeri önerilir. Sürümün imzası ve veri devri izni paket üzerinde doğrulandı. Fiziksel cihazda yerinde güncelleme henüz denenmedi. Geçişten sonra eski test imzalı APK’yı mevcut kurulumun üzerine yükleyemezsiniz.
 
+### Xiaomi / Redmi / POCO (MIUI 14 ve HyperOS) gelen arama ekranı
+
+SIM'siz Android 12 (API 31/32) telefonlarda yerel arama ekranı ve eşleşme arka plan hizmeti desteklenir. SIM kartlı cihazdaki görüşme **sesi aktarımı** Android 13'te eklenen sistem API'lerini kullanır. Android 12/12L için deneysel paylaşımlı ses yolu, yalnızca Shizuku hizmetine Android tarafından verilen gerekli sistem izni ve donanımın hem RX hem TX telefon hattı yönleri mevcutsa denenir. Gerçek iki yön doğrulanmadan ses aktarımı başlamaz; SIM telefonunun yerel mikrofonu ve ahizesi açık kalabilir. Android 12'de bu özellik cihazın ROM ve ses donanımına bağlıdır; tüm cihazlarla uyumlu olduğu henüz doğrulanmadı. WhatsApp gibi uygulamalardan iletilen bildirimler normal uygulama bildirimleri olarak kalır; SIM araması değildir.
+
+- Her iki telefonda açılışta veya uygulamaya dönüldüğünde rolün gerekli izinleri yeniden denetlenir. Eksik izin varsa kurulum rehberi açılır; kullanıcı izni onaylamadan hazır sayılmaz. SIM'siz telefonda **Ayarlar → İzinler ve kurulum rehberi** üzerinden arama kanalı kontrolünü de açabilirsiniz.
+- Xiaomi sistem ayarları → MirrorLine+ → Diğer izinler bölümünde kilit ekranında gösterme, arka planda yeni pencere açma ve açılır pencere izinlerini açın. Aramalar bildirim kanalında kilit ekranı ve açılır bildirimleri etkinleştirin.
+- Android 14+ cihazlarda ayrıca sistemin tam ekran bildirim izni gerekir. Bu izinler sistem tarafından denetlenir; uygulama otomatik veremez veya cihaz kilidini kaldıramaz.
+- İki cihazı kendi ağınızda eşleştirip normal bir SIM araması başlatın: SIM'siz telefon ekranı açıkken, kilitliyken ve ekran kapalıyken ayrı ayrı deneyin. Arama bitince arama ekranı kapanmalı; arama geçmişinde tek kayıt olmalı.
+
+Android 12 kullanıcı cihazında fiziksel test bekleniyor.
+
 ## Android ekranları
 
 | Akış | Gelen arama | Canlı görüşme |

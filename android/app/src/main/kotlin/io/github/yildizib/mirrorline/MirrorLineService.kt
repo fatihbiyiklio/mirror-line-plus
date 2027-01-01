@@ -40,11 +40,10 @@ class MirrorLineService : Service() {
     private val callLogExecutor: ExecutorService = Executors.newSingleThreadExecutor()
     private val pendingCallLogTasks = mutableSetOf<Future<*>>()
 
-    // Independent second source for the live incoming number, alongside
+    // Independent second source for call state and incoming number, alongside
     // ACTION_PHONE_STATE_CHANGED below -- see registerCallStateListener.
     private var telephonyManager: TelephonyManager? = null
     private var phoneStateListener: PhoneStateListener? = null
-    private var lastListenerNumber: String? = null
 
     // Debounce window for the initial RINGING of a new call. The very
     // first ACTION_PHONE_STATE_CHANGED broadcast often arrives with an
@@ -65,7 +64,7 @@ class MirrorLineService : Service() {
     // (e.g. RINGING -> IDLE means missed, OFFHOOK -> IDLE means the
     // answered call ended). Dart correlates these with the currently
     // "ringing" CallEvent itself -- native only reports the transition.
-    private var lastCallState: String? = null
+    private val callTransitions = CallTransitions()
 
     // SMS parts for one logical (possibly multi-part) message can arrive
     // as several separate broadcasts in quick succession. Buffered per
@@ -353,69 +352,52 @@ class MirrorLineService : Service() {
         pendingRingingContact = ""
     }
 
+    /**
+     * Both Android telephony sources feed one state machine. Some MIUI builds
+     * deliver only the listener callback; it must create a real RINGING event
+     * rather than an orphan RINGING_UPDATE, even when the number is withheld.
+     */
+    private fun handlePhoneState(context: Context, state: String, number: String = "") {
+        val transition = callTransitions.accept(state)
+        when (transition) {
+            CallTransitions.Event.RING_START -> {
+                Voice.phoneState(state)
+                val contact = ContactResolver.resolveName(context, number).orEmpty()
+                startRingingDebounce(number, contact)
+            }
+            CallTransitions.Event.RING_UPDATE -> {
+                if (number.isNotBlank() && number != pendingRingingNumber) {
+                    val contact = ContactResolver.resolveName(context, number).orEmpty()
+                    feedRingingUpdate(number, contact)
+                    pendingRingingNumber = number
+                }
+            }
+            CallTransitions.Event.ANSWERED -> {
+                Voice.phoneState(state)
+                flushPendingRinging()
+                invokeFlutter("onCall", mapOf("state" to "ANSWERED"))
+            }
+            CallTransitions.Event.MISSED -> {
+                Voice.phoneState(state)
+                flushPendingRinging()
+                enrichFromCallLogThenNotify(context, "MISSED")
+            }
+            CallTransitions.Event.ENDED -> {
+                Voice.phoneState(state)
+                enrichFromCallLogThenNotify(context, "ENDED")
+            }
+            CallTransitions.Event.STATE_ONLY -> Voice.phoneState(state)
+            CallTransitions.Event.NONE -> Unit
+        }
+    }
+
     private fun registerReceivers() {
         if (phoneStateReceiver == null) {
             phoneStateReceiver = object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) {
                     val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return
-                    val previous = lastCallState
-                    lastCallState = state
-                    if (state != previous) Voice.phoneState(state)
-
-                    when (state) {
-                        TelephonyManager.EXTRA_STATE_RINGING -> {
-                            val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER)
-                                ?: ""
-                            val contactName = ContactResolver.resolveName(context, number) ?: ""
-                            // Android commonly re-broadcasts RINGING for the
-                            // *same* call (often once without the number,
-                            // then again with it a moment later). Only a
-                            // transition INTO ringing is a genuinely new
-                            // call; a repeat while already ringing is just
-                            // an info update (e.g. the number finally
-                            // resolved) for the call already being tracked.
-                            val isNewCall = previous != TelephonyManager.EXTRA_STATE_RINGING
-                            if (isNewCall) {
-                                startRingingDebounce(number, contactName)
-                            } else {
-                                // A repeat RINGING for the already-tracked
-                                // call. If this one carries a number and we
-                                // haven't reported yet, fold it into the
-                                // pending report so it goes out with it; if
-                                // we already reported, treat it as the
-                                // usual RINGING_UPDATE info merge.
-                                feedRingingUpdate(number, contactName)
-                            }
-                        }
-                        TelephonyManager.EXTRA_STATE_OFFHOOK -> {
-                            // A ringing call was just answered. (If we were
-                            // already OFFHOOK, e.g. an outgoing call, this
-                            // is a no-op event Dart ignores -- it only acts
-                            // on this when it has a "ringing" call pending.)
-                            if (previous == TelephonyManager.EXTRA_STATE_RINGING) {
-                                // If the initial RINGING was still being
-                                // debounced, flush it now so Dart has a
-                                // ringing call to mark answered; otherwise
-                                // the ANSWERED transition would be dropped.
-                                flushPendingRinging()
-                                invokeFlutter("onCall", mapOf("state" to "ANSWERED"))
-                            }
-                        }
-                        TelephonyManager.EXTRA_STATE_IDLE -> {
-                            // Same race as OFFHOOK: a missed call can go
-                            // RINGING -> IDLE faster than the debounce
-                            // window, so make sure Dart has seen RINGING
-                            // before reporting the MISSED transition.
-                            when (previous) {
-                                TelephonyManager.EXTRA_STATE_RINGING -> {
-                                    flushPendingRinging()
-                                    enrichFromCallLogThenNotify(context, "MISSED")
-                                }
-                                TelephonyManager.EXTRA_STATE_OFFHOOK ->
-                                    enrichFromCallLogThenNotify(context, "ENDED")
-                            }
-                        }
-                    }
+                    val number = intent.getStringExtra(TelephonyManager.EXTRA_INCOMING_NUMBER).orEmpty()
+                    handlePhoneState(context, state, number)
                 }
             }
             val filter = IntentFilter(TelephonyManager.ACTION_PHONE_STATE_CHANGED)
@@ -450,19 +432,9 @@ class MirrorLineService : Service() {
     }
 
     /**
-     * ACTION_PHONE_STATE_CHANGED's EXTRA_INCOMING_NUMBER can come back
-     * empty on *every* broadcast for a given call on some ROMs (observed on
-     * HyperOS) even though the number resolves moments later -- Android's
-     * own Phone app shows it correctly because it isn't relying on that
-     * broadcast alone. PhoneStateListener.onCallStateChanged's deprecated
-     * phoneNumber overload is a second, independently-delivered read of the
-     * same telephony state (still functional despite the class being
-     * deprecated in API 31 -- its replacement, TelephonyCallback, dropped
-     * the phone number parameter entirely for privacy, so this remains the
-     * only public API that provides it at all). When it resolves a number
-     * the broadcast missed, it's reported the same way the broadcast's own
-     * RINGING_UPDATE case is: Dart's CallEventHandler already merges it
-     * into whichever call is currently tracked as ringing.
+     * PhoneStateListener still supplies the number when the broadcast does not.
+     * It also independently delivers state transitions when the broadcast is
+     * absent. Both sources use the same deduplicating state machine.
      */
     @Suppress("DEPRECATION")
     private fun registerCallStateListener() {
@@ -472,21 +444,26 @@ class MirrorLineService : Service() {
             val listener = object : PhoneStateListener() {
                 @Suppress("DEPRECATION", "OVERRIDE_DEPRECATION")
                 override fun onCallStateChanged(state: Int, phoneNumber: String?) {
-                    if (state == TelephonyManager.CALL_STATE_IDLE) {
-                        lastListenerNumber = null
-                        return
+                    val name = when (state) {
+                        TelephonyManager.CALL_STATE_RINGING -> TelephonyManager.EXTRA_STATE_RINGING
+                        TelephonyManager.CALL_STATE_OFFHOOK -> TelephonyManager.EXTRA_STATE_OFFHOOK
+                        TelephonyManager.CALL_STATE_IDLE -> TelephonyManager.EXTRA_STATE_IDLE
+                        else -> return
                     }
-                    if (state != TelephonyManager.CALL_STATE_RINGING) return
-                    if (phoneNumber.isNullOrEmpty() || phoneNumber == lastListenerNumber) return
-                    lastListenerNumber = phoneNumber
-                    val contactName = ContactResolver.resolveName(this@MirrorLineService, phoneNumber) ?: ""
-                    feedRingingUpdate(phoneNumber, contactName)
+                    // Listener callbacks may describe the default SIM only. Do not
+                    // end a call from a different SIM if the aggregate state disagrees.
+                    if (state != TelephonyManager.CALL_STATE_RINGING) {
+                        val aggregate = runCatching { tm.callState }.getOrNull()
+                        if (aggregate != null && aggregate != state) return
+                    }
+                    handlePhoneState(this@MirrorLineService, name, phoneNumber.orEmpty())
                 }
             }
+            tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
             phoneStateListener = listener
             telephonyManager = tm
-            tm.listen(listener, PhoneStateListener.LISTEN_CALL_STATE)
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.w("MirrorLine", "Phone state listener registration failed: "+e.javaClass.simpleName)
         }
     }
 
@@ -500,7 +477,6 @@ class MirrorLineService : Service() {
         }
         phoneStateListener = null
         telephonyManager = null
-        lastListenerNumber = null
     }
 
     /**

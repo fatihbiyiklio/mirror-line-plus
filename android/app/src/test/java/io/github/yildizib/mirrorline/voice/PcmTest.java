@@ -19,6 +19,13 @@ public final class PcmTest {
             Pcm.fillPacket(frame,new byte[640],true);
             throw new AssertionError("Unexpected size accepted");
         } catch(IllegalArgumentException expected) {}
-        System.out.println("PCM mute, unmute and size validation passed");
+        byte[] stereo=new byte[frame.length*2];
+        Pcm.duplicateMono(frame,stereo);
+        for(int i=0,j=0;i<frame.length;i+=2,j+=4) {
+            if(stereo[j]!=frame[i] || stereo[j+1]!=frame[i+1]
+                    || stereo[j+2]!=frame[i] || stereo[j+3]!=frame[i+1])
+                throw new AssertionError("Incorrect duplicated PCM channels");
+        }
+        System.out.println("PCM mute, unmute, size and stereo uplink validation passed");
     }
 }

@@ -212,6 +212,66 @@ abstract class AppLocalizations {
   /// **'Yeniden bağlantı için kesin alarmlar'**
   String get setupAlarms;
 
+  /// No description provided for @setupMiuiConfirm.
+  ///
+  /// In tr, this message translates to:
+  /// **'Xiaomi izinlerini sistem ayarlarında kontrol ettim'**
+  String get setupMiuiConfirm;
+
+  /// No description provided for @setupBootManualTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Android 12’de yeniden başlatınca Shizuku’yu aç'**
+  String get setupBootManualTitle;
+
+  /// No description provided for @setupBootManual.
+  ///
+  /// In tr, this message translates to:
+  /// **'Android 12’de bir yeniden başlatma sonrasında Shizuku’yu güvenilir Wi-Fi ağında yeniden başlatmak gerekebilir. Kablosuz hata ayıklamayı yalnızca kendi güvendiğin ağda kullan.'**
+  String get setupBootManual;
+
+  /// No description provided for @setupSourceAudioGranted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku hizmetinin sistem ses izni mevcut; gerçek RX ve TX yolları görüşme sırasında doğrulanacak.'**
+  String get setupSourceAudioGranted;
+
+  /// No description provided for @setupSourceAudioDenied.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku hizmetinin sistem ses izni doğrulanamadı. Android izin vermedikçe ses aktarımı başlamaz; arama bildirimi ve diğer işlevler kullanılabilir.'**
+  String get setupSourceAudioDenied;
+
+  /// No description provided for @setupLegacyAudio.
+  ///
+  /// In tr, this message translates to:
+  /// **'Android 12: çift yönlü ses için cihazın eski telefon hattı ses yolu ve Shizuku hizmetinin sistem izni gerekir. Bu deneysel paylaşımlı modda SIM telefonunun mikrofonu ve ahizesi açık kalabilir. İki ses yolu doğrulanamazsa aktarım başlamaz.'**
+  String get setupLegacyAudio;
+
+  /// No description provided for @setupVoiceUnsupported.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu cihazın Android sistemi SIM görüşme sesini aktarmak için gereken sistem API’sini sunmuyor. Aramalar, SMS ve bildirimler çalışmaya devam edebilir; çift yönlü görüşme sesi aktarılamaz.'**
+  String get setupVoiceUnsupported;
+
+  /// No description provided for @setupReviewMissing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eksik izinleri tamamla'**
+  String get setupReviewMissing;
+
+  /// No description provided for @setupMiuiTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Xiaomi / Redmi / POCO arama ekranı izinleri'**
+  String get setupMiuiTitle;
+
+  /// No description provided for @setupMiuiHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama bilgileri → Diğer izinler: Kilit ekranında göster, arka planda yeni pencere aç ve açılır pencereleri göster seçeneklerini aç. Bildirimler → Aramalar kanalında kilit ekranı ve açılır bildirimleri aç. Otomatik başlatmayı aç, pil tasarrufunda Kısıtlama yok seç. MIUI bu izinleri ayrı yönetir; MirrorLine+ bunları otomatik veremez.'**
+  String get setupMiuiHint;
+
   /// No description provided for @setupRing.
   ///
   /// In tr, this message translates to:
@@ -659,7 +719,7 @@ abstract class AppLocalizations {
   /// No description provided for @roleHint.
   ///
   /// In tr, this message translates to:
-  /// **'Rolü daha sonra ayarlardan değiştirebilirsiniz.'**
+  /// **'Rolü daha sonra Ayarlar’dan değiştirebilirsin.'**
   String get roleHint;
 
   /// No description provided for @roleMain.

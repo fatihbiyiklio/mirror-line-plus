@@ -10,6 +10,7 @@ import 'package:mirrorline/core/data/models/peer.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/setup/setup_screen.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 class _Dao extends PeerDao {
   @override
@@ -17,10 +18,13 @@ class _Dao extends PeerDao {
 }
 
 void main() {
-  for (final role in ['main', 'source']) {
-    testWidgets('Turkish permission check before guide on $role', (
+  for (final scenario in ['main', 'source', 'sourceLegacy']) {
+    final legacy = scenario == 'sourceLegacy';
+    final role = legacy ? 'source' : scenario;
+    testWidgets('Turkish permission check before guide on $scenario', (
       tester,
     ) async {
+      SharedPreferences.setMockInitialValues({});
       final sim = role == 'source';
       const channel = MethodChannel('io.github.yildizib.mirrorline/telephony');
       final messenger = tester.binding.defaultBinaryMessenger;
@@ -39,13 +43,16 @@ void main() {
               'sms': false,
               'contacts': false,
               'installed': true,
-              'boot': true,
+              if (!legacy) 'boot': true,
+              if (legacy) 'voiceLegacy': true,
               'running': false,
               'grant': false,
             } else ...{
               'full': full,
               'mic': true,
               'camera': true,
+              'ring': true,
+              'miui': true,
             },
           };
         }
@@ -79,7 +86,7 @@ void main() {
       expect(find.text('Geliştirici seçeneklerini aç'), findsNothing);
       expect(calls, ['setupStatus', if (sim) 'isNotificationListenerEnabled']);
       final bootCheck = find.text('Shizuku açılış ayarı ve sistem izni');
-      if (sim) {
+      if (sim && !legacy) {
         await tester.scrollUntilVisible(
           bootCheck,
           200,
@@ -87,7 +94,18 @@ void main() {
         );
         await tester.pumpAndSettle();
       }
-      expect(bootCheck, sim ? findsOneWidget : findsNothing);
+      expect(bootCheck, sim && !legacy ? findsOneWidget : findsNothing);
+      if (legacy) {
+        await tester.scrollUntilVisible(
+          find.textContaining('Android 12: çift yönlü ses'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        expect(
+          find.textContaining('İki ses yolu doğrulanamazsa'),
+          findsOneWidget,
+        );
+      }
       if (!sim) {
         expect(find.textContaining('Shizuku'), findsNothing);
         await tester.tap(find.text('Tam ekran arama izni'));
@@ -97,6 +115,23 @@ void main() {
           find.textContaining('Kilit ekranında gelen aramaları'),
           findsNothing,
         );
+      }
+      if (!sim) {
+        await tester.scrollUntilVisible(
+          find.text('Xiaomi / Redmi / POCO arama ekranı izinleri'),
+          150,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.pumpAndSettle();
+        expect(find.textContaining('MIUI bu izinleri'), findsOneWidget);
+        final miuiSettings = find.widgetWithText(
+          OutlinedButton,
+          'Uygulama bilgilerini aç',
+        );
+        await tester.ensureVisible(miuiSettings);
+        await tester.tap(miuiSettings);
+        await tester.pumpAndSettle();
+        expect(calls, contains('setupOpen'));
       }
       await tester.tap(find.text('Rehbere devam et'));
       await tester.pumpAndSettle();
@@ -108,13 +143,22 @@ void main() {
         await tester.pumpAndSettle();
         expect(calls, contains('setupOpen'));
         await tester.scrollUntilVisible(
-          find.text('Yeniden başlatınca otomatik bağlan'),
+          find.text(
+            legacy
+                ? 'Android 12’de yeniden başlatınca Shizuku’yu aç'
+                : 'Yeniden başlatınca otomatik bağlan',
+          ),
           360,
           scrollable: find.byType(Scrollable).first,
         );
         await tester.pumpAndSettle();
         expect(calls, isNot(contains('voiceAuthorize')));
-        expect(find.textContaining('Shizuku 13.6'), findsOneWidget);
+        expect(
+          find.textContaining(
+            legacy ? 'Android 12’de bir yeniden başlatma' : 'Shizuku 13.6',
+          ),
+          findsOneWidget,
+        );
       } else {
         expect(find.textContaining('Mobil Erişim Noktası'), findsOneWidget);
         await tester.scrollUntilVisible(

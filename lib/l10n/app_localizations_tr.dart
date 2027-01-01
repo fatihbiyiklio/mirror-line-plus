@@ -71,6 +71,44 @@ class AppLocalizationsTr extends AppLocalizations {
   String get setupAlarms => 'Yeniden bağlantı için kesin alarmlar';
 
   @override
+  String get setupMiuiConfirm =>
+      'Xiaomi izinlerini sistem ayarlarında kontrol ettim';
+
+  @override
+  String get setupBootManualTitle =>
+      'Android 12’de yeniden başlatınca Shizuku’yu aç';
+
+  @override
+  String get setupBootManual =>
+      'Android 12’de bir yeniden başlatma sonrasında Shizuku’yu güvenilir Wi-Fi ağında yeniden başlatmak gerekebilir. Kablosuz hata ayıklamayı yalnızca kendi güvendiğin ağda kullan.';
+
+  @override
+  String get setupSourceAudioGranted =>
+      'Shizuku hizmetinin sistem ses izni mevcut; gerçek RX ve TX yolları görüşme sırasında doğrulanacak.';
+
+  @override
+  String get setupSourceAudioDenied =>
+      'Shizuku hizmetinin sistem ses izni doğrulanamadı. Android izin vermedikçe ses aktarımı başlamaz; arama bildirimi ve diğer işlevler kullanılabilir.';
+
+  @override
+  String get setupLegacyAudio =>
+      'Android 12: çift yönlü ses için cihazın eski telefon hattı ses yolu ve Shizuku hizmetinin sistem izni gerekir. Bu deneysel paylaşımlı modda SIM telefonunun mikrofonu ve ahizesi açık kalabilir. İki ses yolu doğrulanamazsa aktarım başlamaz.';
+
+  @override
+  String get setupVoiceUnsupported =>
+      'Bu cihazın Android sistemi SIM görüşme sesini aktarmak için gereken sistem API’sini sunmuyor. Aramalar, SMS ve bildirimler çalışmaya devam edebilir; çift yönlü görüşme sesi aktarılamaz.';
+
+  @override
+  String get setupReviewMissing => 'Eksik izinleri tamamla';
+
+  @override
+  String get setupMiuiTitle => 'Xiaomi / Redmi / POCO arama ekranı izinleri';
+
+  @override
+  String get setupMiuiHint =>
+      'Uygulama bilgileri → Diğer izinler: Kilit ekranında göster, arka planda yeni pencere aç ve açılır pencereleri göster seçeneklerini aç. Bildirimler → Aramalar kanalında kilit ekranı ve açılır bildirimleri aç. Otomatik başlatmayı aç, pil tasarrufunda Kısıtlama yok seç. MIUI bu izinleri ayrı yönetir; MirrorLine+ bunları otomatik veremez.';
+
+  @override
   String get setupRing => 'Arama kanalında açılır bildirimler';
 
   @override

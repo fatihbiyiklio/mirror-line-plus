@@ -27,7 +27,8 @@ class HomeScreen extends ConsumerStatefulWidget {
   ConsumerState<HomeScreen> createState() => _HomeScreenState();
 }
 
-class _HomeScreenState extends ConsumerState<HomeScreen> {
+class _HomeScreenState extends ConsumerState<HomeScreen>
+    with WidgetsBindingObserver {
   int _selectedIndex = 0;
 
   final _pages = const [
@@ -41,18 +42,45 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       if (NotificationRouter.instance.requests.value != null) {
         _consumePendingNavRequest();
         return;
       }
+      _checkPermissions();
+    });
+    // A notification tap may arrive at any time, not just during the first
+    // frame -- listen for the lifetime of this screen.
+    NotificationRouter.instance.requests.addListener(_handleNavRequest);
+  }
+
+  bool _checkingPermissions = false;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _checkPermissions();
+      });
+    }
+  }
+
+  Future<void> _checkPermissions() async {
+    if (_checkingPermissions ||
+        !mounted ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    _checkingPermissions = true;
+    try {
       await ref.read(peerFacadeProvider.notifier).initialized;
       if (!mounted) return;
       final role = ref.read(peerFacadeProvider)?.role;
       if (role != null && !await SetupController(role).shouldShow()) return;
       if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
-      Navigator.push(
+      await Navigator.push(
         context,
         MaterialPageRoute(
           builder: (_) => role == null
@@ -60,14 +88,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               : SetupScreen(role: role),
         ),
       );
-    });
-    // A notification tap may arrive at any time, not just during the first
-    // frame -- listen for the lifetime of this screen.
-    NotificationRouter.instance.requests.addListener(_handleNavRequest);
+    } finally {
+      _checkingPermissions = false;
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     NotificationRouter.instance.requests.removeListener(_handleNavRequest);
     super.dispose();
   }

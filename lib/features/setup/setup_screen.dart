@@ -89,9 +89,16 @@ class _SetupState extends ConsumerState<SetupScreen>
   }
 
   Future<void> finish() async {
-    await controller.finish();
-    if (mounted) Navigator.pop(context);
+    await refresh();
+    if (!mounted || failed || status == null) return;
+    if (controller.needsAttention(status!)) {
+      changePage(false);
+      return;
+    }
+    if (await controller.finish(status!) && mounted) Navigator.pop(context);
   }
+
+  void later() => Navigator.pop(context);
 
   @override
   Widget build(BuildContext context) {
@@ -103,7 +110,12 @@ class _SetupState extends ConsumerState<SetupScreen>
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final required = controller.requiredChecks.where(values.containsKey);
-    final ready = required.where((key) => values[key] == true).length;
+    final auditKeys = [
+      ...required,
+      ...controller.shizuku.where(values.containsKey),
+      if (values['miui'] == true) 'miuiConfirmed',
+    ];
+    final ready = auditKeys.where((key) => values[key] == true).length;
     final labels = {
       'phone': l.setupPhone,
       'sms': l.setupSms,
@@ -238,8 +250,8 @@ class _SetupState extends ConsumerState<SetupScreen>
       'shizuku',
       values['installed'] == true ? l.setupOpen : l.setupInstall,
     );
-    final missing =
-        ready != required.length || (source && values['grant'] != true);
+    final missing = controller.needsAttention(values);
+    final voicePlatform = source && values['voicePlatform'] != false;
     return Scaffold(
       appBar: AppBar(
         title: Text(source ? l.roleSource : l.roleMain),
@@ -291,7 +303,7 @@ class _SetupState extends ConsumerState<SetupScreen>
                   const SizedBox(height: 12),
                   Text(
                     guide
-                        ? (source ? l.setupWireless : l.setupHeader)
+                        ? (voicePlatform ? l.setupWireless : l.setupHeader)
                         : l.setupCheck,
                     style: theme.textTheme.headlineSmall?.copyWith(
                       fontWeight: FontWeight.w800,
@@ -316,25 +328,59 @@ class _SetupState extends ConsumerState<SetupScreen>
                         height: 1.35,
                       ),
                     ),
-                    heading('$ready / ${required.length}   ${l.setupReady}'),
+                    heading('$ready / ${auditKeys.length}   ${l.setupReady}'),
                     checks(required),
-                    if (source) ...[
+                    if (values['miui'] == true) ...[
+                      heading(l.setupMiuiTitle),
+                      Text(l.setupMiuiHint),
+                      launch('miui', l.setupInfo),
+                      CheckboxListTile(
+                        value: values['miuiConfirmed'] == true,
+                        title: Text(l.setupMiuiConfirm),
+                        onChanged: busy
+                            ? null
+                            : (checked) async {
+                                await controller.confirmMiui(checked == true);
+                                if (mounted) refresh();
+                              },
+                      ),
+                    ],
+                    if (source && !voicePlatform) ...[
+                      heading(l.liveTitle),
+                      Text(l.setupVoiceUnsupported),
+                    ],
+                    if (voicePlatform) ...[
+                      if (values['voiceLegacy'] == true) ...[
+                        heading(l.liveTitle),
+                        Text(l.setupLegacyAudio),
+                      ],
                       heading(l.setupWireless),
                       checks(controller.shizuku, shizuku: true),
+                      if (values.containsKey('voiceAudioPermission')) ...[
+                        const SizedBox(height: 8),
+                        Text(
+                          values['voiceAudioPermission'] == true
+                              ? l.setupSourceAudioGranted
+                              : l.setupSourceAudioDenied,
+                          style: TextStyle(
+                            color: values['voiceAudioPermission'] == true
+                                ? colors.onSurfaceVariant
+                                : colors.error,
+                          ),
+                        ),
+                      ],
                       if (values.containsKey('boot')) ...[
                         const SizedBox(height: 8),
                         checks(const ['boot'], shizuku: true),
                       ],
                     ],
-                    heading(l.setupOptional),
-                    checks(controller.otherChecks),
                     TextButton(
                       onPressed: busy ? null : () => action('info'),
                       child: Text(l.setupInfo),
                     ),
                   ],
                   if (status != null && guide) ...[
-                    if (source) ...[
+                    if (voicePlatform) ...[
                       checks(controller.shizuku, shizuku: true),
                       const SizedBox(height: 12),
                       step(1, l.setupWifiTitle, l.setupWifi, [shizuku]),
@@ -356,13 +402,19 @@ class _SetupState extends ConsumerState<SetupScreen>
                             child: Text(l.setupAuth),
                           ),
                       ]),
-                      step(5, l.setupBootTitle, l.setupBootGuide, [
-                        shizuku,
-                        launch('dev', l.setupDev),
-                      ]),
+                      if (values['voiceLegacy'] == true &&
+                          !values.containsKey('boot'))
+                        step(5, l.setupBootManualTitle, l.setupBootManual, [
+                          shizuku,
+                        ])
+                      else
+                        step(5, l.setupBootTitle, l.setupBootGuide, [
+                          shizuku,
+                          launch('dev', l.setupDev),
+                        ]),
                     ],
                     step(
-                      source ? 6 : 1,
+                      voicePlatform ? 6 : 1,
                       paired ? l.setupPaired : l.settingsPairDevice,
                       paired
                           ? (source ? l.setupExisting : l.liveAudioInfo)
@@ -407,7 +459,7 @@ class _SetupState extends ConsumerState<SetupScreen>
                         ? null
                         : guide
                         ? () => changePage(false)
-                        : finish,
+                        : later,
                     child: Text(guide ? l.setupBack : l.setupLater),
                   ),
                   const SizedBox(width: 8),
@@ -416,10 +468,12 @@ class _SetupState extends ConsumerState<SetupScreen>
                       onPressed: busy || status == null
                           ? null
                           : guide
-                          ? finish
+                          ? (missing ? () => changePage(false) : finish)
                           : () => changePage(true),
                       child: Text(
-                        guide ? l.setupFinish : l.setupGuide,
+                        guide
+                            ? (missing ? l.setupReviewMissing : l.setupFinish)
+                            : l.setupGuide,
                         textAlign: TextAlign.center,
                       ),
                     ),

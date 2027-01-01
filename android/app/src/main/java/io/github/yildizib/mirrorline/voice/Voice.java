@@ -9,6 +9,7 @@ import android.net.Uri;
 import android.os.*;
 import android.provider.Settings;
 import android.telephony.TelephonyManager;
+import android.util.Log;
 import io.flutter.plugin.common.MethodChannel;
 import rikka.shizuku.Shizuku;
 import java.util.*;
@@ -55,7 +56,7 @@ public final class Voice {
     // Only the paired SIM phone with remote voice enabled needs Shizuku.
     // Let the official manager handle Android's trusted-network startup.
     public static boolean watchService(boolean enabled) {
-        if(!available())return false;
+        if(!sourceAvailable())return false;
         if(watching==enabled) {
             if(enabled && authorized())ready();
             return true;
@@ -97,18 +98,48 @@ public final class Voice {
         app=context.getApplicationContext();
         channel=target;
     }
-    static boolean available() { return app!=null && Build.VERSION.SDK_INT>=33; }
+    // CallStyle, CallScreen and handset audio routing are available from Android 12.
+    // Source audio is only attempted with the corresponding system permission.
+    // CallService verifies the actual shell grant and both hardware routes.
+    static boolean available() { return app!=null && CallUiPolicy.handsetSupported(Build.VERSION.SDK_INT); }
+    private static boolean systemPermission(Context context,String name) {
+        try {
+            return "android".equals(context.getPackageManager().getPermissionInfo(name,0).packageName);
+        } catch(PackageManager.NameNotFoundException | RuntimeException e) { return false; }
+    }
+    public static boolean sourcePlatformSupported(Context context) {
+        return context!=null && CallUiPolicy.sourceVoiceSupported(Build.VERSION.SDK_INT,
+                systemPermission(context,"android.permission.CALL_AUDIO_INTERCEPTION"),
+                systemPermission(context,"android.permission.CAPTURE_AUDIO_OUTPUT"));
+    }
+    public static boolean legacySourcePlatform(Context context) {
+        return context!=null && CallUiPolicy.legacySourceSupported(Build.VERSION.SDK_INT,
+                systemPermission(context,"android.permission.CAPTURE_AUDIO_OUTPUT"));
+    }
+    private static boolean sourceAvailable() { return sourcePlatformSupported(app); }
     static boolean permitted(String p) {
         return available() && app.checkSelfPermission(p)==PackageManager.PERMISSION_GRANTED;
     }
     static boolean visible() {
-        return permitted(Manifest.permission.POST_NOTIFICATIONS) && notices().areNotificationsEnabled();
+        return available() && CallUiPolicy.notificationsAllowed(Build.VERSION.SDK_INT,
+                notices().areNotificationsEnabled(),
+                Build.VERSION.SDK_INT<33 || permitted(Manifest.permission.POST_NOTIFICATIONS));
     }
     public static boolean authorized() {
         try {
-            return available() && Shizuku.pingBinder() && Shizuku.getUid()==2000
+            return sourceAvailable() && Shizuku.pingBinder() && Shizuku.getUid()==2000
                     && Shizuku.checkSelfPermission()==PackageManager.PERMISSION_GRANTED;
         } catch (RuntimeException | LinkageError e) { return false; }
+    }
+    public static boolean sourceAudioPermissionGranted() {
+        if(!authorized()) return false;
+        try {
+            boolean modern=Shizuku.checkRemotePermission("android.permission.CALL_AUDIO_INTERCEPTION")
+                    ==PackageManager.PERMISSION_GRANTED;
+            boolean capture=Shizuku.checkRemotePermission("android.permission.CAPTURE_AUDIO_OUTPUT")
+                    ==PackageManager.PERMISSION_GRANTED;
+            return CallUiPolicy.sourceVoiceSupported(Build.VERSION.SDK_INT,modern,capture);
+        } catch(RuntimeException | LinkageError e) { return false; }
     }
     private static final Shizuku.OnRequestPermissionResultListener grants=(code, result) -> {
         if(code==GRANT) completePermission(result==PackageManager.PERMISSION_GRANTED);
@@ -124,7 +155,7 @@ public final class Voice {
     }
     public static void authorize(MethodChannel.Result pending) {
         if(authorized()) {pending.success(true);return;}
-        if(!available() || permission!=null || !Shizuku.pingBinder()) {pending.success(false);return;}
+        if(!sourceAvailable() || permission!=null || !Shizuku.pingBinder()) {pending.success(false);return;}
         permission=pending;
         Shizuku.addRequestPermissionResultListener(grants);
         try {
@@ -168,14 +199,19 @@ public final class Voice {
         try {app.startActivity(screen(id,true));return true;}
         catch(RuntimeException e) {return answer(id);}
     }
-    private static void channels() {
-        if(notices().getNotificationChannel("ml_calls")==null) {
+    public static void ensureCallChannel(Context context) {
+        NotificationManager manager=context.getSystemService(NotificationManager.class);
+        if(manager.getNotificationChannel("ml_calls")==null) {
             NotificationChannel c=new NotificationChannel("ml_calls","Aramalar / Calls",
                     NotificationManager.IMPORTANCE_HIGH);
             c.setSound(Settings.System.DEFAULT_RINGTONE_URI,new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE).build());
-            notices().createNotificationChannel(c);
+            c.setLockscreenVisibility(Notification.VISIBILITY_PRIVATE);
+            manager.createNotificationChannel(c);
         }
+    }
+    private static void channels() {
+        ensureCallChannel(app);
         notices().createNotificationChannel(new NotificationChannel("ml_voice","Görüşme sesi",
                 NotificationManager.IMPORTANCE_LOW));
     }
@@ -200,7 +236,11 @@ public final class Voice {
                 .setContentIntent(home());
     }
     public static boolean incoming(String id,String title,int nid) {
-        if(!visible() || id.isEmpty() || id.length()>128) return false;
+        if(!visible() || id.isEmpty() || id.length()>128) {
+            Log.w("MirrorLine", "Incoming call UI unavailable: sdk="+Build.VERSION.SDK_INT
+                    +", notifications="+(app!=null && notices().areNotificationsEnabled()));
+            return false;
+        }
         if(current!=null) return current.id.equals(id);
         try {
             boolean first=!id.equals(ringing);
@@ -220,14 +260,25 @@ public final class Voice {
                     .setOngoing(true).setTimeoutAfter(Math.max(1,expiry-SystemClock.elapsedRealtime()))
                     .setStyle(Notification.CallStyle.forIncomingCall(person,
                             action("decline",id),action("answer",id)));
-            if(Build.VERSION.SDK_INT<34 || notices().canUseFullScreenIntent())
-                builder.setFullScreenIntent(open,true);
+            boolean full=CallUiPolicy.fullScreenAllowed(Build.VERSION.SDK_INT,
+                    Build.VERSION.SDK_INT<34 || notices().canUseFullScreenIntent());
+            if(full) builder.setFullScreenIntent(open,true);
+            if(first) {
+                NotificationChannel calls=notices().getNotificationChannel("ml_calls");
+                Log.i("MirrorLine", "Incoming call UI: sdk="+Build.VERSION.SDK_INT
+                        +", fullScreenAllowed="+full+", channelImportance="
+                        +(calls==null?-1:calls.getImportance()));
+            }
             notices().notify(nid,builder.build());
             if(first && foreground) {
-                try {app.startActivity(screen(id,false));} catch(RuntimeException ignored) {}
+                try {app.startActivity(screen(id,false));}
+                catch(RuntimeException e) {Log.w("MirrorLine","Visible call screen launch failed: "+e.getClass().getSimpleName());}
             }
             return true;
-        } catch(RuntimeException e) {return false;}
+        } catch(RuntimeException e) {
+            Log.w("MirrorLine","Incoming call notification failed: "+e.getClass().getSimpleName());
+            return false;
+        }
     }
     static void clearRing() {
         if(ringing!=null) notices().cancel(ringNotice);
@@ -268,9 +319,9 @@ public final class Voice {
             startupCheck();
             return false;
         }
-        if(!available()||!phoneRinging||current!=null||!visible()
+        if(!sourceAvailable()||!phoneRinging||current!=null||!visible()
                 ||!permitted(Manifest.permission.ANSWER_PHONE_CALLS)||!authorized()) {
-            if(available()) info("Ses bağlantısı için Shizuku, telefon ve bildirim izinlerini kontrol et.");
+            if(sourceAvailable()) info("Ses bağlantısı için Shizuku, telefon ve bildirim izinlerini kontrol et.");
             return false;
         }
         try {
@@ -286,7 +337,7 @@ public final class Voice {
         }
     }
     static boolean acceptDesktop(String id,javax.net.ssl.SSLSocket socket,javax.net.ssl.SSLSocket owner,boolean iphone) {
-        if(!available()||!phoneRinging||current!=null||!visible()
+        if(!sourceAvailable()||!phoneRinging||current!=null||!visible()
                 ||!permitted(Manifest.permission.ANSWER_PHONE_CALLS)||!authorized()) {
             if(watching && !authorized())startupCheck();
             return false;
@@ -312,7 +363,7 @@ public final class Voice {
     }
     static boolean matches(Session s) {return current==s && !s.closed.get() && generation==s.generation;}
     public static void phoneState(String state) {
-        if(!available()) return;
+        if(!sourceAvailable()) return;
         phoneRinging=TelephonyManager.EXTRA_STATE_RINGING.equals(state);
         if(phoneRinging || TelephonyManager.EXTRA_STATE_IDLE.equals(state)) {
             generation++;

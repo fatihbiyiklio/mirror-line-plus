@@ -4,6 +4,7 @@ import android.app.*
 import android.content.*
 import android.content.pm.ServiceInfo
 import android.os.*
+import io.github.yildizib.mirrorline.voice.CallUiPolicy
 
 /** Maintains the existing paired network connection. Never opens the microphone. */
 class PairedService : Service() {
@@ -44,7 +45,7 @@ class PairedService : Service() {
     companion object {
         private var running = false
         fun setEnabled(c: Context, enabled: Boolean): Boolean {
-            if (Build.VERSION.SDK_INT < 33) return false
+            if (!CallUiPolicy.handsetSupported(Build.VERSION.SDK_INT)) return false
             val intent = Intent(c, PairedService::class.java)
             return runCatching {
                 if (!enabled) {

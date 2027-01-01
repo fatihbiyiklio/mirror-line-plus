@@ -74,7 +74,7 @@ final class Session {
         this.target=target;
         this.sharedOnly=sharedOnly;
         args=new Shizuku.UserServiceArgs(new ComponentName(app,CallService.class))
-                .daemon(false).version(10).processNameSuffix("callaudio");
+                .daemon(false).version(11).processNameSuffix("callaudio");
         Shizuku.bindUserService(args,connection);
     }
     void listen() {

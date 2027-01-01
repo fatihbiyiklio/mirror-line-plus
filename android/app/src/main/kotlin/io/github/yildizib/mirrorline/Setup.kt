@@ -29,30 +29,41 @@ internal object Setup {
         put("battery", context.getSystemService(PowerManager::class.java)
             .isIgnoringBatteryOptimizations(context.packageName))
         if (sdk >= 31) put("alarms", context.getSystemService(AlarmManager::class.java).canScheduleExactAlarms())
+        val xiaomi = listOf(Build.MANUFACTURER, Build.BRAND).any {
+            it.lowercase() in setOf("xiaomi", "redmi", "poco")
+        }
+        if (xiaomi) put("miui", true) // manufacturer hint, not permission status
         if (source) {
+            put("voicePlatform", Voice.sourcePlatformSupported(context))
+            if (Voice.legacySourcePlatform(context)) put("voiceLegacy", true)
             put("phone", granted(permission.READ_PHONE_STATE, permission.READ_CALL_LOG, permission.ANSWER_PHONE_CALLS))
             put("sms", granted(permission.RECEIVE_SMS, permission.SEND_SMS, permission.READ_SMS))
             put("contacts", granted(permission.READ_CONTACTS))
-            put("installed", runCatching { context.packageManager.getPackageInfo(manager,0) }.isSuccess)
-            if (sdk >= 33 && get("installed")==true) {
-                val pm=context.packageManager
-                put("boot", runCatching {
-                    val info=pm.getPackageInfo(manager,0)
-                    val receivers=pm.queryBroadcastReceivers(
-                        Intent(Intent.ACTION_BOOT_COMPLETED).setPackage(manager),0)
-                    info.longVersionCode>=1086L &&
-                        receivers.any { it.activityInfo.name.endsWith(".BootCompleteReceiver") } &&
-                        pm.checkPermission("android.permission.WRITE_SECURE_SETTINGS",manager)==PackageManager.PERMISSION_GRANTED
-                }.getOrDefault(false))
+            if (get("voicePlatform") == true) {
+                put("installed", runCatching { context.packageManager.getPackageInfo(manager,0) }.isSuccess)
+                if (sdk >= 33 && get("installed")==true) {
+                    val pm=context.packageManager
+                    put("boot", runCatching {
+                        val info=pm.getPackageInfo(manager,0)
+                        val receivers=pm.queryBroadcastReceivers(
+                            Intent(Intent.ACTION_BOOT_COMPLETED).setPackage(manager),0)
+                        info.longVersionCode>=1086L &&
+                            receivers.any { it.activityInfo.name.endsWith(".BootCompleteReceiver") } &&
+                            pm.checkPermission("android.permission.WRITE_SECURE_SETTINGS",manager)==PackageManager.PERMISSION_GRANTED
+                    }.getOrDefault(false))
+                }
+                put("running", runCatching { Shizuku.pingBinder() }.getOrDefault(false))
+                put("grant", Voice.authorized())
+                if (get("grant") == true) put("voiceAudioPermission", Voice.sourceAudioPermissionGranted())
             }
-            put("running", runCatching { Shizuku.pingBinder() }.getOrDefault(false))
-            put("grant", Voice.authorized())
         } else {
             put("mic", granted(permission.RECORD_AUDIO))
             put("camera", granted(permission.CAMERA))
             if (sdk >= 34) put("full", notifications.canUseFullScreenIntent())
-            val channel = if (sdk >= 26) notifications.getNotificationChannel("ml_calls") else null
-            if (channel != null) put("ring", channel.importance >= NotificationManager.IMPORTANCE_HIGH)
+            // Create the channel before auditing so a first install can open its settings.
+            Voice.ensureCallChannel(context)
+            val channel = notifications.getNotificationChannel("ml_calls")
+            put("ring", channel != null && channel.importance >= NotificationManager.IMPORTANCE_HIGH)
         }
     }
 
@@ -65,6 +76,7 @@ internal object Setup {
                 "shizuku" -> context.packageManager.getLaunchIntentForPackage(manager)
                     ?: Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/"))
                 "alarms" -> Intent(Settings.ACTION_REQUEST_SCHEDULE_EXACT_ALARM, pkg)
+                "miui" -> Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, pkg)
                 "ring" -> Intent(Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
                     .putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
                     .putExtra(Settings.EXTRA_CHANNEL_ID, "ml_calls")

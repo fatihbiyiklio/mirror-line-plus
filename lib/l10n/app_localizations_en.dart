@@ -71,6 +71,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupAlarms => 'Exact alarms for reconnection';
 
   @override
+  String get setupMiuiConfirm =>
+      'I checked the Xiaomi permissions in system settings';
+
+  @override
+  String get setupBootManualTitle =>
+      'Restart Shizuku after reboot on Android 12';
+
+  @override
+  String get setupBootManual =>
+      'After rebooting Android 12, you may need to start Shizuku again on your trusted Wi-Fi network. Use wireless debugging only on a network you trust.';
+
+  @override
+  String get setupSourceAudioGranted =>
+      'The Shizuku service has the system audio permission; actual RX and TX routes will be verified during a call.';
+
+  @override
+  String get setupSourceAudioDenied =>
+      'The Shizuku service’s system audio permission could not be verified. Audio relay cannot start unless Android grants it; call alerts and other features remain available.';
+
+  @override
+  String get setupLegacyAudio =>
+      'Android 12: two-way audio requires the device’s legacy telephony audio path and the Shizuku service’s system permission. In this experimental shared mode the SIM phone’s microphone and earpiece may remain active. Audio relay starts only after both routes are verified.';
+
+  @override
+  String get setupVoiceUnsupported =>
+      'This device does not expose the system API required to transfer SIM call audio. Calls, SMS, and notifications can still be mirrored; two-way call audio cannot be transferred.';
+
+  @override
+  String get setupReviewMissing => 'Complete missing permissions';
+
+  @override
+  String get setupMiuiTitle => 'Xiaomi / Redmi / POCO call screen permissions';
+
+  @override
+  String get setupMiuiHint =>
+      'App info → Other permissions: allow Show on Lock screen, Open new windows while running in the background, and Display pop-up windows. In Notifications → Calls, enable lock screen and pop-up notifications. Enable background autostart and set Battery saver to No restrictions. MIUI manages these permissions separately; MirrorLine+ cannot grant them automatically.';
+
+  @override
   String get setupRing => 'Pop-up notifications for calls';
 
   @override
