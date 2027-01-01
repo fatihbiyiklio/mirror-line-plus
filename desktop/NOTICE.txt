@@ -1,4 +1,4 @@
-MirrorLine Plus 0.9.5
+MirrorLine Plus 0.9.6
 
 The OpenJDK runtime is distributed with the original license files under runtime/legal. See runtime/readme.txt for the source code offer.
 
@@ -23,3 +23,9 @@ PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT HOLDERS 
 LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
 OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER
 DEALINGS IN THE SOFTWARE.
+
+Twemoji v17.0.3 graphics by Twitter, Inc. and other contributors.
+https://github.com/jdecked/twemoji/tree/v17.0.3/assets/72x72
+CC BY 4.0 https://creativecommons.org/licenses/by/4.0/
+See Twemoji-LICENSE.txt. Original PNG files are bundled unchanged in
+twemoji.zip and rendered at the text size. No artwork is fetched at runtime.

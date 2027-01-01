@@ -4,22 +4,22 @@
 
 Cihazlar aynı Wi-Fi ağı veya SIM kartlı telefonun mobil erişim noktası üzerinden doğrudan haberleşir. MirrorLine için hesap ya da ayrı bir sunucu gerekmez.
 
-[**0.9.5 kararlı sürümünü indir**](https://github.com/fatihbiyiklio/mirror-line-plus/releases/tag/0.9.5) · [Android ekranları](#android-ekranları) · [Windows ekranları](#windows-ekranları) · [Kurulum](#kurulum) · [Görüşme sesi](#görüşme-sesi) · [Sorun giderme](#sorun-giderme) · [Kaynak kod](#kaynak-kod)
+[**0.9.6 kararlı sürümünü indir**](https://github.com/fatihbiyiklio/mirror-line-plus/releases/tag/0.9.6) · [Android ekranları](#android-ekranları) · [Windows ekranları](#windows-ekranları) · [Kurulum](#kurulum) · [Görüşme sesi](#görüşme-sesi) · [Sorun giderme](#sorun-giderme) · [Kaynak kod](#kaynak-kod)
 
 ## İndir
 
 | Dosya | Kullanım |
 | --- | --- |
-| [Android 9+ · ARM64 APK](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/MirrorLine-Plus-0.9.5-android-arm64.apk) | Aynı APK’yı iki telefona da kurun. İlk açılışta her telefona ayrı rol verin. |
-| [Windows x64 · ZIP](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/MirrorLine-Plus-0.9.5-windows-x64.zip) | Java 17 pakete dahildir. ZIP’in **tamamını** yazabildiğiniz bir klasöre çıkarın ve **MirrorLine Plus.cmd** dosyasını açın. |
-| [SHA256SUMS.txt](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.5/SHA256SUMS.txt) | İndirdiğiniz dosyanın özetini PowerShell’de `Get-FileHash .\dosya-adı -Algorithm SHA256` ile karşılaştırabilirsiniz. |
+| [Android 9+ · ARM64 APK](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.6/MirrorLine-Plus-0.9.6-android-arm64.apk) | Aynı APK’yı iki telefona da kurun. İlk açılışta her telefona ayrı rol verin. |
+| [Windows x64 · ZIP](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.6/MirrorLine-Plus-0.9.6-windows-x64.zip) | Java 17 pakete dahildir. ZIP’in **tamamını** yazabildiğiniz bir klasöre çıkarın ve **MirrorLine Plus.cmd** dosyasını açın. |
+| [SHA256SUMS.txt](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.6/SHA256SUMS.txt) | İndirdiğiniz dosyanın özetini PowerShell’de `Get-FileHash .\dosya-adı -Algorithm SHA256` ile karşılaştırabilirsiniz. |
 
 > [!IMPORTANT]
 > Android’de arama sesinin aktarılması cihazın ses altyapısına bağlıdır. Yalnızca kendi kontrolünüzdeki cihazlarla ve güvendiğiniz ağlarda kullanın. SMS paylaşımı tek kullanımlık doğrulama kodlarını da kapsar.
 
 ### Mevcut eşleşmeyi koruyarak güncelleme
 
-**Uygulamayı kaldırmayın ve verileri temizlemeyin.** 0.9.5 sürümü MirrorLine Plus’a özel yayın anahtarıyla imzalanmıştır. Bu depodaki 0.9.4 ile aynı test sertifikasını kullanan önceki Plus kurulumlarından geçiş için Android’in [imza geçmişi desteği](https://source.android.com/docs/security/features/apksigning/v3) kullanılır.
+**Uygulamayı kaldırmayın ve verileri temizlemeyin.** 0.9.6 sürümü MirrorLine Plus’a özel yayın anahtarıyla imzalanmıştır. Bu depodaki 0.9.4 ile aynı test sertifikasını kullanan önceki Plus kurulumlarından geçiş için Android’in [imza geçmişi desteği](https://source.android.com/docs/security/features/apksigning/v3) kullanılır.
 
 1. Önce SIM kartlı telefonda, ardından ikinci telefonda APK’yı açıp **Güncelle**’yi seçin. Android imza uyuşmazlığı bildirirse kurulumu durdurun. Kaldırıp yeniden yüklemek yerel verileri siler.
 2. Uygulamayı açıp bağlantıyı ve Shizuku durumunu kontrol edin. Mevcut eşleşmeyi kaldırmanız veya yeni QR kodu oluşturmanız gerekmez.
@@ -39,9 +39,11 @@ APK, ARM64 işlemcili Android 9 ve üstünü hedefler. Android 13 ve üzeri öne
 
 ## Windows ekranları
 
+**Renkli emoji desteği** · Arayanın adı, arama geçmişi, SMS, bildirim başlıkları ve mesaj içeriklerindeki emojiler çevrimdışı gösterilir. Yanıt yazarken **Windows + .** ile emoji panelini açabilirsiniz. Özgün metin arama, kopyalama ve gönderme sırasında korunur.
+
 ![Windows’ta devam eden görüşme, mikrofon ve kapatma düğmeleri ile son etkinlikler](docs/windows-live.png)
 
-[Windows genel bakış ekranını aç](docs/Windows-11.png)
+[Genel bakış](docs/Windows-11.png) · [SMS yanıtlama](docs/windows-sms.png) · [Gelen arama](docs/windows-ringing.png)
 
 *Görseller uygulamanın arayüz testlerinde örnek verilerle oluşturuldu. Adlar, mesajlar, görüşme ve eşleştirme kodu temsilidir. Görselleri büyütmek için üzerlerine tıklayın.*
 
@@ -134,8 +136,8 @@ Yayımlanan APK’nın **imza sertifikası** için SHA-256 parmak izi aşağıda
 Android SDK Build Tools ile APK’yı ve sertifika geçmişini denetleyebilirsiniz.
 
 ```sh
-apksigner verify --verbose --print-certs MirrorLine-Plus-0.9.5-android-arm64.apk
-apksigner lineage --in MirrorLine-Plus-0.9.5-android-arm64.apk --print-certs -v
+apksigner verify --verbose --print-certs MirrorLine-Plus-0.9.6-android-arm64.apk
+apksigner lineage --in MirrorLine-Plus-0.9.6-android-arm64.apk --print-certs -v
 ```
 
 Windows x64 JDK 17 kurulu ve `JAVA_HOME` tanımlıysa proje kökünde PowerShell ile çalıştırın.
@@ -149,3 +151,5 @@ Betiğin derleme ve test adımları başarılıysa ZIP dosyası `desktop/dist` i
 ## Lisans ve katkılar
 
 MirrorLine Plus, [yildizib/mirror-line](https://github.com/yildizib/mirror-line) projesinin 0.4.0 sürümü temel alınarak geliştirildi. Özgün proje ve Plus değişiklikleri [Apache Lisansı 2.0](LICENSE) kapsamındadır. [Değişiklik ve atıf bilgileri](NOTICE) · [Shizuku API](android/app/libs/Shizuku-LICENSE.txt) · [Windows bağımlılıkları](desktop/NOTICE.txt)
+
+Windows uygulaması, Twitter ve katkıda bulunanların [Twemoji 17.0.3](https://github.com/jdecked/twemoji/tree/v17.0.3/assets/72x72) görsellerini [CC BY 4.0](desktop/Twemoji-LICENSE.txt) lisansıyla kullanır. Özgün PNG dosyaları `desktop/twemoji.zip` içinde yer alır. Emoji göstermek için harici bir hizmete metin gönderilmez.

@@ -42,7 +42,7 @@ public final class MirrorLine {
         emptyTitle=label("",20,true,TEXT),phoneLabel=label("Telefon",16,true,TEXT);
     final JTextField code=input("XXXX-XXXX",false),number=input("Alıcının telefon numarası",false),
         search=input("Geçmişte ara",true);
-    final JTextArea body=new JTextArea(2,18){
+    final Emoji.Pane body=new Emoji.Pane(){
         protected void paintComponent(Graphics surface){
             var g=pen(surface);super.paintComponent(g);
             if(getText().isEmpty()){
@@ -233,16 +233,11 @@ public final class MirrorLine {
         return base;
     }
     static void caption(JLabel label,String value,Font base){
-        String text=value.replace("\uFE0F","").replace("\uFE0E","");
-        Font chosen=displayFont(base,text);
-        if(text.indexOf('\u267E')>=0&&!chosen.canDisplay('\u267E')){
-            text=text.replace('\u267E','\u221E');
-            chosen=displayFont(base,text);
-        }
-        label.setFont(chosen);label.setText(text);
+        label.setFont(Emoji.spans(value).isEmpty()?displayFont(base,value):base);
+        label.setText(value);
     }
     static JLabel label(String text,int size,boolean bold,Color color){
-        JLabel l=new JLabel();l.putClientProperty("html.disable",true);
+        JLabel l=new Emoji.Label();l.putClientProperty("html.disable",true);
         smooth(l);l.setForeground(color);caption(l,text,(bold?MEDIUM:UI).deriveFont((float)size));
         return l;
     }
@@ -388,7 +383,7 @@ public final class MirrorLine {
         settings=scroll(settings());content.add(feed);backdrop.add(content);
         dismiss.setToolTipText("Kapat");dismiss.getAccessibleContext().setAccessibleName("Kapat");
         composePanel.add(bar(compose,dismiss),BorderLayout.NORTH);
-        input(body);body.setLineWrap(true);body.setWrapStyleWord(true);
+        input(body);
         body.getAccessibleContext().setAccessibleName("Mesaj");
         var messageField=new JPanel(new BorderLayout()){
             protected void paintComponent(Graphics surface){
@@ -563,9 +558,18 @@ public final class MirrorLine {
         text.add(first,BorderLayout.NORTH);
         JPanel more=panel(new BorderLayout(0,5));
         if(!e.body.isEmpty()){
-            JTextArea message=new JTextArea(e.body);message.setFont(displayFont(UI,e.body));
+            javax.swing.text.JTextComponent message;
+            if(Emoji.spans(e.body).isEmpty()){
+                var plain=new JTextArea(e.body);
+                plain.setFont(displayFont(UI,e.body));plain.setLineWrap(true);plain.setWrapStyleWord(true);
+                message=plain;
+            }else{
+                var rich=new Emoji.Pane();
+                rich.setBorder(null);rich.setFont(UI);rich.setForeground(TEXT);rich.setText(e.body);
+                rich.decorate();message=rich;
+            }
             message.setForeground(TEXT);message.setEditable(false);message.setOpaque(false);
-            message.setLineWrap(true);message.setWrapStyleWord(true);message.setMargin(new Insets(0,0,0,0));
+            message.setMargin(new Insets(0,0,0,0));
             message.setSelectionColor(ACCENT);message.setSelectedTextColor(ON_ACCENT);smooth(message);
             int width=Math.max(260,scroller.getViewport().getWidth()-101);
             message.setSize(width,Short.MAX_VALUE);more.add(message,BorderLayout.NORTH);
@@ -585,7 +589,7 @@ public final class MirrorLine {
             JPanel tools=panel(new BorderLayout(0,6));tools.add(time,BorderLayout.NORTH);
             time.setHorizontalAlignment(SwingConstants.RIGHT);tools.add(respond,BorderLayout.SOUTH);
             tile.add(tools,BorderLayout.EAST);
-            for(Component c:more.getComponents())if(c instanceof JTextArea a)
+            for(Component c:more.getComponents())if(c instanceof javax.swing.text.JTextComponent a)
                 a.setSize(Math.max(220,scroller.getViewport().getWidth()-118-tools.getPreferredSize().width),Short.MAX_VALUE);
         }
         return tile;

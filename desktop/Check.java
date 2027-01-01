@@ -97,8 +97,8 @@ class Check {
                 require(Files.readAllLines(test).size()==3);
             }finally{Files.deleteIfExists(test);}
             var out=new ByteArrayOutputStream();
-            send(out,json("type","check","text","Çağrı"));
-            require(text(read(new DataInputStream(new ByteArrayInputStream(out.toByteArray()))),"text").equals("Çağrı"));
+            send(out,json("type","check","text","Çağrı ♾️ ❤️ 👍🏽 👩‍💻"));
+            require(text(read(new DataInputStream(new ByteArrayInputStream(out.toByteArray()))),"text").equals("Çağrı ♾️ ❤️ 👍🏽 👩‍💻"));
             require(local("192.168.1.22")&&!local("8.8.8.8")&&!local("192.168.1.512"));
             byte[] frame=new byte[640],packet=new byte[641];Arrays.fill(frame,(byte)12);
             Conversation.pack(frame,packet,false);require(packet[0]==1&&packet[640]==12);
@@ -107,7 +107,8 @@ class Check {
                 try{archiveCheck();}catch(Exception e){throw new IllegalStateException(e);}
                 var view=new MirrorLine();
                 var caption=MirrorLine.label("Örnek\u267E\uFE0F",15,true,Fluent.TEXT);
-                require(caption.getFont().canDisplayUpTo(caption.getText())<0);
+                require(caption.getText().equals("Örnek\u267E\uFE0F"));
+                EmojiCheck.run();
                 view.online=true;view.access=3;view.tabs[3].doClick();
                 require(view.empty.getText().contains("bildirimleri aç"));
                 view.online=false;view.tabs[0].doClick();
@@ -137,21 +138,33 @@ class Check {
                 view.navigate(4);preview(view,"pair",1,955,650);
                 view.profile=Identity.create("192.168.1.21","A".repeat(64));view.access=7;view.showName("Galaxy A57");view.status(true);
                 view.navigate(0);preview(view,"empty",1,1040,676);
-                var chat=new MirrorLine.Entry(3,"n3","Mert Yılmaz","Sunumun son halini gönderdim. Müsait olunca bakabilir misin?","WhatsApp");
+                var chat=new MirrorLine.Entry(3,"n3","Mert Yılmaz 👨‍💻","Sunumun son halini gönderdim. Müsait olunca bakabilir misin? 🙏","WhatsApp");
                 chat.token="active";view.add(chat);
                 view.add(new MirrorLine.Entry(2,"a","Deniz Kaya","","Bitti"));
-                var sms=new MirrorLine.Entry(1,"s","Ece","Saat altıda buluşalım mı?","Gelen");sms.address="123";view.add(sms);
+                var sms=new MirrorLine.Entry(1,"s","Ece Yılmaz","Saat altıda buluşalım mı? ☕","Gelen");sms.address="123";view.add(sms);
                 view.add(new MirrorLine.Entry(2,"b","Elif ♾️","","Cevapsız"));
-                var msg=new MirrorLine.Entry(1,"m","Can Özdemir","Tamam, birazdan oradayım.","Gelen");msg.address="123";view.add(msg);
+                var msg=new MirrorLine.Entry(1,"m","Can Özdemir","Tamam, birazdan oradayım. 👍🏽😊","Gelen");msg.address="123";view.add(msg);
+                for(int i=0;i<view.list.size();i++)
+                    view.list.get(i).time=java.time.LocalDate.now().atTime(17,13).minusMinutes(i*7L);
                 view.tabs[3].doClick();view.tabs[0].doClick();
-                preview(view,"main",1,1080,706);
+                preview(view,"main",1,1080,738);
                 view.tabs[1].doClick();require(view.clear.getText().equals("Tümünü temizle")&&view.deletable().size()==2);
+                view.search.setText("👍🏽");require(view.rows.getComponentCount()==1);
                 view.search.setText("Özdemir");require(view.rows.getComponentCount()==1);
                 view.search.setText("");view.draft(msg);
+                view.body.setText("Harika, görüşürüz! 👋");view.body.decorate();
                 preview(view,"sms",1.25,928,637);
+                require(view.body.getText().endsWith("👋"));view.body.setText("");
                 view.dismiss.doClick();view.tabs[2].doClick();view.call="b";view.caller="Elif ♾️";view.callPanel();
                 require(view.clear.getText().equals("Tümünü temizle")&&view.deletable().size()==1);
                 preview(view,"ringing",1.5,895,604);
+                view.tabs[0].doClick();view.caller="Deniz Kaya 💙";
+                view.talk=new Conversation(view.profile,"demo",null,null);
+                view.talk.live=true;view.start=System.nanoTime()-157000000000L;
+                view.callPanel();view.tick();view.info("Görüşme bilgisayarda.");
+                require(view.mute.isVisible()&&view.reject.isVisible()&&!view.answer.isVisible());
+                preview(view,"live",1.25,1100,822);
+                view.talk=null;view.start=0;view.info("");
                 view.call="";view.callPanel();view.navigate(4);preview(view,"settings",1,890,592);
                 try(var ico=new FileOutputStream("mirrorline.ico")){
                     var png=new ByteArrayOutputStream();ImageIO.write(view.icon,"png",png);

@@ -3,7 +3,7 @@ description: "MirrorLine Plus • Android ve Windows arasında yerel ağ üzerin
 
 publish_to: 'none'
 
-version: 0.9.5+19
+version: 0.9.6+20
 
 environment:
   sdk: ^3.12.2
