@@ -1,6 +1,27 @@
+import 'dart:io';
+
+import 'package:device_info_plus/device_info_plus.dart';
+import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 
 class PermissionService {
+  // Both the phone listening for pairing and the scanner need LAN access.
+  // Keep this separate from the source-only telephony permission flow.
+  static Future<bool> localNetworkAccess({required bool request}) async {
+    if (!Platform.isAndroid) return true;
+    try {
+      if ((await DeviceInfoPlugin().androidInfo).version.sdkInt < 37) {
+        return true;
+      }
+      const permission = Permission.accessLocalNetwork;
+      if (await permission.isGranted) return true;
+      return request && (await permission.request()).isGranted;
+    } on PlatformException {
+      // Another permission dialog can still be active during onboarding.
+      return false;
+    }
+  }
+
   static final List<Permission> _permissions = [
     Permission.phone,
     Permission.sms,

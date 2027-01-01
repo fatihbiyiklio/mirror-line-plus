@@ -1,5 +1,7 @@
 package io.github.yildizib.mirrorline
 
+import io.github.yildizib.mirrorline.voice.Voice
+
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -105,6 +107,7 @@ class MirrorLineService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
+        Voice.reset()
         unregisterReceivers()
         releaseLocks()
 
@@ -357,6 +360,7 @@ class MirrorLineService : Service() {
                     val state = intent.getStringExtra(TelephonyManager.EXTRA_STATE) ?: return
                     val previous = lastCallState
                     lastCallState = state
+                    if (state != previous) Voice.phoneState(state)
 
                     when (state) {
                         TelephonyManager.EXTRA_STATE_RINGING -> {

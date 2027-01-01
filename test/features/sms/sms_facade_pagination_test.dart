@@ -44,15 +44,21 @@ void main() {
     await tempDir.delete(recursive: true);
   });
 
-  ProviderContainer buildContainer() {
+  ProviderContainer buildContainer({
+    bool source = false,
+    List<MapEntry<String, Map<String, dynamic>>>? sent,
+  }) {
     final container = ProviderContainer(
       overrides: [
         smsFacadeProvider.overrideWith((ref) {
           return SmsFacade(
             ref: ref,
             logger: Logger(),
-            isSource: () => false,
-            sendOrQueue: (type, payload) async => true,
+            isSource: () => source,
+            sendOrQueue: (type, payload) async {
+              sent?.add(MapEntry(type, payload));
+              return true;
+            },
             notify:
                 ({
                   required int id,
@@ -86,6 +92,62 @@ void main() {
       createdAt: timestamp,
     );
   }
+
+  test(
+    'Clear sms history propagates only a confirmed snapshot from source',
+    () async {
+      final sent = <MapEntry<String, Map<String, dynamic>>>[];
+      final f = buildContainer(
+        source: true,
+        sent: sent,
+      ).read(smsFacadeProvider.notifier);
+      await f.load();
+      final now = DateTime.now();
+      await f.add(makeMessage(id: 'old', timestamp: now));
+      await f.add(
+        makeMessage(id: 'live', timestamp: now).copyWith(status: 'pending'),
+      );
+      final snapshot = f.clearableIds;
+      expect(snapshot, {'old'});
+      await f.add(makeMessage(id: 'later', timestamp: now));
+      await f.clearHistory(snapshot);
+      expect(sent.single.key, MessageTypes.smsDelete);
+      expect(sent.single.value, {
+        'ids': ['old'],
+      });
+      expect(f.state.map((e) => e.id), unorderedEquals(['live', 'later']));
+      final m = MirrorMessage(
+        id: 'm',
+        timestamp: 1,
+        type: MessageTypes.smsDelete,
+        payload: 'encrypted',
+      );
+      await f.handleIncomingMessage(
+        m.type,
+        {
+          'ids': ['later'],
+        },
+        m,
+        now,
+      );
+      expect(f.state, hasLength(2));
+      final receiver = buildContainer(
+        sent: sent,
+      ).read(smsFacadeProvider.notifier);
+      await receiver.load();
+      await receiver.add(makeMessage(id: 'old', timestamp: now));
+      await receiver.handleIncomingMessage(m.type, sent.single.value, m, now);
+      await receiver.handleIncomingMessage(m.type, sent.single.value, m, now);
+      await receiver.load();
+      expect(
+        receiver.state.map((e) => e.id),
+        unorderedEquals(['live', 'later']),
+      );
+      await receiver.clearHistory(receiver.clearableIds);
+      expect(receiver.state.single.id, 'live');
+      expect(sent, hasLength(1));
+    },
+  );
 
   test('loadRecent returns newest-first with limit', () async {
     final container = buildContainer();

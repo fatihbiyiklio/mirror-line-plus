@@ -1,0 +1,386 @@
+// Keep the same Material API as the rest of the app and older supported SDKs.
+// ignore: deprecated_member_use
+import 'package:mirrorline/shared/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:mirrorline/features/pairing/peer_facade.dart';
+import 'package:mirrorline/features/pairing/pairing_screen.dart';
+import 'package:mirrorline/features/setup/setup_controller.dart';
+import 'package:mirrorline/l10n/app_localizations.dart';
+
+class SetupScreen extends ConsumerStatefulWidget {
+  final String role;
+  const SetupScreen({super.key, required this.role});
+  @override
+  ConsumerState<SetupScreen> createState() => _SetupState();
+}
+
+class _SetupState extends ConsumerState<SetupScreen>
+    with WidgetsBindingObserver {
+  late final controller = SetupController(widget.role);
+  Map<String, bool>? status;
+  bool guide = false, busy = false, failed = false;
+  int revision = 0;
+  final scroll = ScrollController();
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    refresh();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) refresh();
+  }
+
+  Future<void> refresh() async {
+    final current = ++revision;
+    try {
+      final audit = await controller.audit();
+      if (!mounted || current != revision) return;
+      final previouslyReady =
+          status?['phone'] == true &&
+          status?['sms'] == true &&
+          status?['alerts'] == true;
+      setState(() {
+        status = audit;
+        failed = false;
+      });
+      if (!previouslyReady) await controller.startIfReady(audit);
+    } catch (_) {
+      if (mounted && revision == current) setState(() => failed = true);
+    }
+  }
+
+  Future<void> action(String key, {bool external = false}) async {
+    if (busy) return;
+    setState(() => busy = true);
+    var ok = false;
+    try {
+      ok = await (external ? controller.open(key) : controller.act(key));
+    } catch (_) {
+      ok = false;
+    }
+    if (!mounted) return;
+    if (!ok) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(content: Text(AppLocalizations.of(context).setupError)),
+        );
+    }
+    setState(() => busy = false);
+    await refresh();
+  }
+
+  void changePage(bool next) {
+    setState(() => guide = next);
+    if (scroll.hasClients) scroll.jumpTo(0);
+    refresh();
+  }
+
+  Future<void> finish() async {
+    await controller.finish();
+    if (mounted) Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final source = controller.source;
+    final peer = ref.watch(peerFacadeProvider);
+    final paired = peer != null && peer.publicKey.isNotEmpty;
+    final values = status ?? const <String, bool>{};
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final required = controller.requiredChecks.where(values.containsKey);
+    final ready = required.where((key) => values[key] == true).length;
+    final labels = {
+      'phone': l.setupPhone,
+      'sms': l.setupSms,
+      'mic': l.setupMic,
+      'alerts': l.setupAlerts,
+      'lan': l.setupLan,
+      'full': l.voiceFullScreen,
+      'ring': l.setupRing,
+      'camera': l.setupCamera,
+      'contacts': l.setupContacts,
+      'listener': l.setupListener,
+      'battery': l.setupBattery,
+      'alarms': l.setupAlarms,
+      'installed': l.setupInstalled,
+      'running': l.setupRunning,
+      'grant': l.setupGrant,
+      'boot': l.setupBoot,
+    };
+    Widget checks(Iterable<String> keys, {bool shizuku = false}) => Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        children: [
+          for (final key in keys.where(values.containsKey))
+            ListTile(
+              title: Text(labels[key]!, style: theme.textTheme.bodyLarge),
+              leading: Icon(
+                values[key] == true
+                    ? Icons.check_circle_rounded
+                    : Icons.radio_button_unchecked,
+                color: values[key] == true ? colors.primary : colors.outline,
+                semanticLabel: values[key] == true
+                    ? l.setupReady
+                    : l.setupMissing,
+              ),
+              subtitle: key == 'boot'
+                  ? Text(l.setupBootHint)
+                  : key == 'full' && values[key] != true
+                  ? Text(l.voiceFullScreenHint)
+                  : null,
+              trailing: values[key] == true
+                  ? null
+                  : const Icon(Icons.chevron_right),
+              onTap: busy || values[key] == true
+                  ? null
+                  : () {
+                      if (shizuku && !guide) {
+                        changePage(true);
+                        return;
+                      }
+                      if (key == 'boot' ||
+                          (shizuku && values['running'] != true)) {
+                        action('shizuku', external: true);
+                        return;
+                      }
+                      action(key);
+                    },
+            ),
+        ],
+      ),
+    );
+    Widget heading(String text) => Padding(
+      padding: const EdgeInsets.only(top: 20, bottom: 10),
+      child: Text(
+        text,
+        style: theme.textTheme.titleMedium?.copyWith(
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+    Widget launch(String key, String text) => OutlinedButton.icon(
+      onPressed: busy ? null : () => action(key, external: true),
+      icon: const Icon(Icons.open_in_new_rounded, size: 17),
+      label: Text(text),
+    );
+    Widget step(
+      int number,
+      String title,
+      String body, [
+      List<Widget> actions = const [],
+    ]) => Padding(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Card(
+        margin: EdgeInsets.zero,
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(
+                children: [
+                  CircleAvatar(
+                    radius: 15,
+                    child: Text('$number', style: theme.textTheme.labelLarge),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 12),
+              Text(
+                body,
+                style: theme.textTheme.bodyMedium?.copyWith(height: 1.45),
+              ),
+              if (actions.isNotEmpty) ...[
+                const SizedBox(height: 12),
+                Wrap(spacing: 8, runSpacing: 4, children: actions),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+    final shizuku = launch(
+      'shizuku',
+      values['installed'] == true ? l.setupOpen : l.setupInstall,
+    );
+    final missing =
+        ready != required.length || (source && values['grant'] != true);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(source ? l.roleSource : l.roleMain),
+        actions: [
+          IconButton(
+            onPressed: busy ? null : refresh,
+            icon: const Icon(Icons.refresh_rounded),
+            tooltip: l.setupRefresh,
+          ),
+        ],
+      ),
+      body: SafeArea(
+        child: Column(
+          children: [
+            LinearProgressIndicator(
+              value: busy || status == null ? null : (guide ? 1 : 0.5),
+            ),
+            Expanded(
+              child: ListView(
+                controller: scroll,
+                padding: const EdgeInsets.fromLTRB(18, 22, 18, 12),
+                children: [
+                  Text(
+                    guide
+                        ? (source ? l.setupWireless : l.setupHeader)
+                        : l.setupCheck,
+                    style: theme.textTheme.headlineSmall?.copyWith(
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  if (failed) ...[
+                    Text(l.setupError, style: TextStyle(color: colors.error)),
+                    OutlinedButton(
+                      onPressed: refresh,
+                      child: Text(l.setupRefresh),
+                    ),
+                  ],
+                  if (status != null && !guide) ...[
+                    Text(l.setupHint),
+                    heading('$ready / ${required.length}   ${l.setupReady}'),
+                    checks(required),
+                    if (source) ...[
+                      heading(l.setupWireless),
+                      checks(controller.shizuku, shizuku: true),
+                      if (values.containsKey('boot'))
+                        checks(const ['boot'], shizuku: true),
+                    ],
+                    heading(l.setupOptional),
+                    checks(controller.otherChecks),
+                    TextButton(
+                      onPressed: busy ? null : () => action('info'),
+                      child: Text(l.setupInfo),
+                    ),
+                  ],
+                  if (status != null && guide) ...[
+                    if (source) ...[
+                      checks(controller.shizuku, shizuku: true),
+                      const SizedBox(height: 12),
+                      step(1, l.setupWifiTitle, l.setupWifi, [shizuku]),
+                      step(2, l.setupDebugTitle, l.setupDebug, [
+                        launch('about', l.setupAbout),
+                        launch('dev', l.setupDev),
+                      ]),
+                      step(3, l.setupCodeTitle, l.setupCode, [
+                        shizuku,
+                        launch('dev', l.setupDev),
+                      ]),
+                      step(4, l.setupStartTitle, l.setupStart, [
+                        shizuku,
+                        if (values['grant'] != true)
+                          FilledButton(
+                            onPressed: busy || values['running'] != true
+                                ? null
+                                : () => action('grant'),
+                            child: Text(l.setupAuth),
+                          ),
+                      ]),
+                      step(5, l.setupBootTitle, l.setupBootGuide, [
+                        shizuku,
+                        launch('dev', l.setupDev),
+                      ]),
+                    ],
+                    step(
+                      source ? 6 : 1,
+                      paired ? l.setupPaired : l.settingsPairDevice,
+                      paired
+                          ? (source ? l.setupExisting : l.liveAudioInfo)
+                          : (source ? l.setupSourcePair : l.setupHandsetPair),
+                      [
+                        if (!paired)
+                          FilledButton.icon(
+                            icon: const Icon(Icons.qr_code),
+                            label: Text(l.settingsPairDevice),
+                            onPressed: busy
+                                ? null
+                                : () async {
+                                    await Navigator.push(
+                                      context,
+                                      MaterialPageRoute(
+                                        builder: (_) => const PairingScreen(),
+                                      ),
+                                    );
+                                    if (mounted) refresh();
+                                  },
+                          ),
+                      ],
+                    ),
+                    if (!source) step(2, l.setupControlsTitle, l.setupControls),
+                    if (missing)
+                      Text(
+                        l.setupRemaining,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          color: colors.error,
+                        ),
+                      ),
+                  ],
+                ],
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: Row(
+                children: [
+                  TextButton(
+                    onPressed: busy
+                        ? null
+                        : guide
+                        ? () => changePage(false)
+                        : finish,
+                    child: Text(guide ? l.setupBack : l.setupLater),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: busy || status == null
+                          ? null
+                          : guide
+                          ? finish
+                          : () => changePage(true),
+                      child: Text(
+                        guide ? l.setupFinish : l.setupGuide,
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

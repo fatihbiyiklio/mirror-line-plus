@@ -53,3 +53,23 @@ app.*.map.json
 .mlinemap/
 .raw*/
 .tmp_dumps/
+
+# Local packaging, signing keys and per-user state
+/android/build/
+/android/.kotlin/
+/desktop/runtime/
+/desktop/dist/
+/desktop/build/
+/desktop/MirrorLinePlus.jar
+*.apk
+*.aab
+*.lnk
+*.jks
+*.keystore
+*.pfx
+*.pem
+*.mlh
+*.pair
+key.properties
+.env
+.env.*

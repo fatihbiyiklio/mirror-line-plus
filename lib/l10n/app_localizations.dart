@@ -1,3 +1,6 @@
+// Flutter 3.50 still generates GlobalMaterialLocalizations for the SDK delegates.
+// ignore_for_file: deprecated_member_use
+
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
@@ -78,8 +81,7 @@ abstract class AppLocalizations {
   /// delegates.
   ///
   /// Returns a list of localizations delegates containing this delegate along with
-  /// GlobalMaterialLocalizations.delegate, GlobalCupertinoLocalizations.delegate,
-  /// and GlobalWidgetsLocalizations.delegate.
+  /// GlobalMaterialLocalizations.delegates.
   ///
   /// Additional delegates can be added by appending to this list in
   /// MaterialApp. This list does not have to be used at all if a custom list
@@ -87,9 +89,7 @@ abstract class AppLocalizations {
   static const List<LocalizationsDelegate<dynamic>> localizationsDelegates =
       <LocalizationsDelegate<dynamic>>[
         delegate,
-        GlobalMaterialLocalizations.delegate,
-        GlobalCupertinoLocalizations.delegate,
-        GlobalWidgetsLocalizations.delegate,
+        ...GlobalMaterialLocalizations.delegates,
       ];
 
   /// A list of this localizations delegate's supported locales.
@@ -97,6 +97,504 @@ abstract class AppLocalizations {
     Locale('en'),
     Locale('tr'),
   ];
+
+  /// No description provided for @historyDeleteError.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kayıtlar silinemedi. Lütfen tekrar dene.'**
+  String get historyDeleteError;
+
+  /// No description provided for @sharedTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Doğrudan paylaşımlı sesi kullan'**
+  String get sharedTitle;
+
+  /// No description provided for @sharedHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Özel yönlendirmede ses kesiliyorsa aç. Sonraki aramalarda bu telefonun mikrofonu ve ahizesi de açık kalabilir. Kapalıyken önce özel yönlendirme denenir.'**
+  String get sharedHint;
+
+  /// No description provided for @setupHeader.
+  ///
+  /// In tr, this message translates to:
+  /// **'İzinler ve kurulum rehberi'**
+  String get setupHeader;
+
+  /// No description provided for @setupCheck.
+  ///
+  /// In tr, this message translates to:
+  /// **'İzinleri kontrol et'**
+  String get setupCheck;
+
+  /// No description provided for @setupHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eksik bir izne dokunarak Android’den izin iste. Ayarlardan döndüğünde liste yenilenir.'**
+  String get setupHint;
+
+  /// No description provided for @setupGuide.
+  ///
+  /// In tr, this message translates to:
+  /// **'Rehbere devam et'**
+  String get setupGuide;
+
+  /// No description provided for @setupFinish.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bitir'**
+  String get setupFinish;
+
+  /// No description provided for @setupOptional.
+  ///
+  /// In tr, this message translates to:
+  /// **'Diğer özellikler'**
+  String get setupOptional;
+
+  /// No description provided for @setupAlerts.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arama ve hizmet bildirimleri'**
+  String get setupAlerts;
+
+  /// No description provided for @setupPhone.
+  ///
+  /// In tr, this message translates to:
+  /// **'Telefon, arama kaydı ve yanıtlama'**
+  String get setupPhone;
+
+  /// No description provided for @setupLan.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yerel ağ ve yakındaki cihazlar'**
+  String get setupLan;
+
+  /// No description provided for @setupSms.
+  ///
+  /// In tr, this message translates to:
+  /// **'SMS alma, okuma ve gönderme'**
+  String get setupSms;
+
+  /// No description provided for @setupMic.
+  ///
+  /// In tr, this message translates to:
+  /// **'Görüşme mikrofonu'**
+  String get setupMic;
+
+  /// No description provided for @setupCamera.
+  ///
+  /// In tr, this message translates to:
+  /// **'QR taramak için kamera'**
+  String get setupCamera;
+
+  /// No description provided for @setupContacts.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kişi adları için rehber erişimi'**
+  String get setupContacts;
+
+  /// No description provided for @setupListener.
+  ///
+  /// In tr, this message translates to:
+  /// **'Diğer uygulamaların bildirimlerine erişim'**
+  String get setupListener;
+
+  /// No description provided for @setupBattery.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arka planda çalışmak için pil istisnası'**
+  String get setupBattery;
+
+  /// No description provided for @setupAlarms.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden bağlantı için kesin alarmlar'**
+  String get setupAlarms;
+
+  /// No description provided for @setupRing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arama kanalında açılır bildirimler'**
+  String get setupRing;
+
+  /// No description provided for @setupInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama bilgilerini aç'**
+  String get setupInfo;
+
+  /// No description provided for @setupError.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem tamamlanamadı. Android ayarlarından izinleri kontrol et.'**
+  String get setupError;
+
+  /// No description provided for @setupMissing.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eksik'**
+  String get setupMissing;
+
+  /// No description provided for @setupReady.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hazır'**
+  String get setupReady;
+
+  /// No description provided for @setupRefresh.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tekrar kontrol et'**
+  String get setupRefresh;
+
+  /// No description provided for @setupWireless.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bilgisayarsız Shizuku kurulumu'**
+  String get setupWireless;
+
+  /// No description provided for @setupInstalled.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku kurulu'**
+  String get setupInstalled;
+
+  /// No description provided for @setupRunning.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku çalışıyor'**
+  String get setupRunning;
+
+  /// No description provided for @setupGrant.
+  ///
+  /// In tr, this message translates to:
+  /// **'MirrorLine Plus için Shizuku izni'**
+  String get setupGrant;
+
+  /// No description provided for @setupInstall.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’yu indir'**
+  String get setupInstall;
+
+  /// No description provided for @setupOpen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’yu aç'**
+  String get setupOpen;
+
+  /// No description provided for @setupAbout.
+  ///
+  /// In tr, this message translates to:
+  /// **'Telefon hakkında'**
+  String get setupAbout;
+
+  /// No description provided for @setupDev.
+  ///
+  /// In tr, this message translates to:
+  /// **'Geliştirici seçeneklerini aç'**
+  String get setupDev;
+
+  /// No description provided for @setupAuth.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’dan izin iste'**
+  String get setupAuth;
+
+  /// No description provided for @setupWifiTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Güvendiğin bir Wi-Fi ağına bağlan'**
+  String get setupWifiTitle;
+
+  /// No description provided for @setupWifi.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalnızca SIM kartlı telefonda Shizuku’yu kur ve bildirimlerine izin ver. Çalışıyorsa doğrudan izin adımına geç.'**
+  String get setupWifi;
+
+  /// No description provided for @setupDebugTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kablosuz hata ayıklamayı aç'**
+  String get setupDebugTitle;
+
+  /// No description provided for @setupDebug.
+  ///
+  /// In tr, this message translates to:
+  /// **'Samsung’da Ayarlar → Telefon hakkında → Yazılım bilgileri → Yapım numarası’na 7 kez dokun. Ayarlar’a dönüp Geliştirici seçenekleri → Kablosuz hata ayıklama’yı aç. Shizuku isterse USB hata ayıklamayı da etkinleştir. Kablo gerekmez.'**
+  String get setupDebug;
+
+  /// No description provided for @setupCodeTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’yu bu telefonla eşleştir'**
+  String get setupCodeTitle;
+
+  /// No description provided for @setupCode.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’da Kablosuz hata ayıklama ile başlat → Eşleştirme’ye dokun. Android’de Kablosuz hata ayıklama satırına, ardından Eşleştirme koduyla cihaz eşleştir’e dokun. Altı haneli kodu yalnızca Shizuku bildirimine yaz. Bu kod iki telefonu eşleştirmez.'**
+  String get setupCode;
+
+  /// No description provided for @setupStartTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Hizmeti başlat ve izin ver'**
+  String get setupStartTitle;
+
+  /// No description provided for @setupStart.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine Plus’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.'**
+  String get setupStart;
+
+  /// No description provided for @setupBoot.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku açılış ayarı ve sistem izni'**
+  String get setupBoot;
+
+  /// No description provided for @setupBootHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu ayar tek başına ses bağlantısı kurmaz. Açılıştan sonra “Shizuku çalışıyor” ve erişim iznini kontrol et. Hazır değilse aynı güvenilir Wi-Fi’da önce Shizuku → Başlat’ı dene. Android’de Kablosuz hata ayıklama → Eşleştirilen cihazlar listesinde Shizuku yoksa yeni kodla eşleştir.'**
+  String get setupBootHint;
+
+  /// No description provided for @setupBootTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yeniden başlatınca otomatik bağlan'**
+  String get setupBootTitle;
+
+  /// No description provided for @setupBootGuide.
+  ///
+  /// In tr, this message translates to:
+  /// **'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.'**
+  String get setupBootGuide;
+
+  /// No description provided for @setupSourcePair.
+  ///
+  /// In tr, this message translates to:
+  /// **'İki telefonu aynı Wi-Fi ağına bağla. QR Göster’i seç, diğer telefonda QR Tara ile eşleşmeyi onayla. Ayarlar → Sesler ve telefon kontrolü → Eşleşen telefondan yanıtla ve konuş’u aç. Dışarı çıkmadan Shizuku’nun çalıştığını kontrol et. Bu telefonda Mobil Erişim Noktası’nı açıp diğer telefonu o ağa bağla. Yeniden QR okutman gerekmez.'**
+  String get setupSourcePair;
+
+  /// No description provided for @setupHandsetPair.
+  ///
+  /// In tr, this message translates to:
+  /// **'Shizuku yalnızca SIM kartlı telefonda gerekir. Aynı Wi-Fi ağında QR Tara ile SIM kartlı telefondaki kodu bir kez okut. Eşleşmeyi onayla ve SIM kartlı telefonda ses aktarımını aç. Dışarıda bu telefonu SIM kartlı telefonun Mobil Erişim Noktası’na bağla. Otomatik yeniden bağlanmayı açabilirsin.'**
+  String get setupHandsetPair;
+
+  /// No description provided for @setupPaired.
+  ///
+  /// In tr, this message translates to:
+  /// **'Telefonlar zaten eşleştirilmiş. Yeniden QR okutman gerekmiyor.'**
+  String get setupPaired;
+
+  /// No description provided for @setupControls.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kilit ekranında Yanıtla veya Reddet’e dokun. Kilit açıkken Android üstte bir bildirim gösterebilir. Yanıtladıktan sonra mikrofonu susturabilir, hoparlöre geçebilir ve aramayı bitirebilirsin.'**
+  String get setupControls;
+
+  /// No description provided for @setupControlsTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kilit ekranından yanıtla'**
+  String get setupControlsTitle;
+
+  /// No description provided for @setupLast.
+  ///
+  /// In tr, this message translates to:
+  /// **'Görüşme aktarımını etkinleştir'**
+  String get setupLast;
+
+  /// No description provided for @setupExisting.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ayarlar → Sesler ve telefon kontrolü altında Eşleşen telefondan yanıtla ve konuş seçeneğini kontrol et. Aktarım yalnızca eşleşen cihazdan yanıtladığın SIM aramalarında başlar.'**
+  String get setupExisting;
+
+  /// No description provided for @setupBack.
+  ///
+  /// In tr, this message translates to:
+  /// **'İzinlere dön'**
+  String get setupBack;
+
+  /// No description provided for @setupLater.
+  ///
+  /// In tr, this message translates to:
+  /// **'Daha sonra'**
+  String get setupLater;
+
+  /// No description provided for @setupRemaining.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bazı izinler eksik. İlgili özellikler izin verilene kadar çalışmayabilir.'**
+  String get setupRemaining;
+
+  /// No description provided for @liveTitle.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sesler ve telefon kontrolü'**
+  String get liveTitle;
+
+  /// No description provided for @liveCallSound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Arama zil sesi'**
+  String get liveCallSound;
+
+  /// No description provided for @liveSmsSound.
+  ///
+  /// In tr, this message translates to:
+  /// **'SMS sesi'**
+  String get liveSmsSound;
+
+  /// No description provided for @liveAppSound.
+  ///
+  /// In tr, this message translates to:
+  /// **'Uygulama bildirim sesi'**
+  String get liveAppSound;
+
+  /// No description provided for @liveSoundHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine bildirimlerini etkiler.'**
+  String get liveSoundHint;
+
+  /// No description provided for @liveAllowAnswer.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eşleşen telefondan yanıtla ve konuş'**
+  String get liveAllowAnswer;
+
+  /// No description provided for @voicePrepare.
+  ///
+  /// In tr, this message translates to:
+  /// **'Mikrofonu ve bildirimleri hazırla'**
+  String get voicePrepare;
+
+  /// No description provided for @voiceReady.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kilit ekranından yanıtlamak için izinler hazır.'**
+  String get voiceReady;
+
+  /// No description provided for @liveAllowReply.
+  ///
+  /// In tr, this message translates to:
+  /// **'Eşleşen telefondan mesaj yanıtlama'**
+  String get liveAllowReply;
+
+  /// No description provided for @liveReplyInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalnızca izlenen uygulamaların Yanıtla seçeneği olan etkin bildirimleri için.'**
+  String get liveReplyInfo;
+
+  /// No description provided for @liveAudioInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanıtladığında bu telefonun ahizesini ve mikrofonunu kullanırsın. Görüşme ekranından mikrofonu kapatabilir veya hoparlöre geçebilirsin.'**
+  String get liveAudioInfo;
+
+  /// No description provided for @liveSourceInfo.
+  ///
+  /// In tr, this message translates to:
+  /// **'Özel ses yönlendirmesi kurulamazsa çift yönlü paylaşımlı ses devreye girer. Bu telefonun ahizesi ve mikrofonu açık kalabilir. Diğer telefonu sessize almak bu mikrofonu kapatmaz. Aktarım durursa arama bu telefonda sürebilir.'**
+  String get liveSourceInfo;
+
+  /// No description provided for @voiceFullScreen.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tam ekran arama izni'**
+  String get voiceFullScreen;
+
+  /// No description provided for @voiceFullScreenHint.
+  ///
+  /// In tr, this message translates to:
+  /// **'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine Plus’a izin ver.'**
+  String get voiceFullScreenHint;
+
+  /// No description provided for @liveAnswer.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanıtla ve konuş'**
+  String get liveAnswer;
+
+  /// No description provided for @liveReply.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanıtla'**
+  String get liveReply;
+
+  /// No description provided for @liveSend.
+  ///
+  /// In tr, this message translates to:
+  /// **'Gönder'**
+  String get liveSend;
+
+  /// No description provided for @liveSubmitted.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yanıt kaynak uygulamaya iletildi.'**
+  String get liveSubmitted;
+
+  /// No description provided for @liveAnswerSent.
+  ///
+  /// In tr, this message translates to:
+  /// **'Şifreli ses bağlantısı kuruluyor…'**
+  String get liveAnswerSent;
+
+  /// No description provided for @liveFailed.
+  ///
+  /// In tr, this message translates to:
+  /// **'İşlem kullanılamıyor. Kaynak telefonda aramanın veya bildirimin hâlâ etkin olduğunu ve izinleri kontrol edin.'**
+  String get liveFailed;
+
+  /// No description provided for @liveDisabled.
+  ///
+  /// In tr, this message translates to:
+  /// **'SIM kartlı telefonda Ayarlar → Sesler ve telefon kontrolü bölümünden bu işleme izin verin.'**
+  String get liveDisabled;
+
+  /// No description provided for @liveOffline.
+  ///
+  /// In tr, this message translates to:
+  /// **'Telefonlar bağlı değil. İşlem sıraya alınmadı.'**
+  String get liveOffline;
+
+  /// No description provided for @liveUnknown.
+  ///
+  /// In tr, this message translates to:
+  /// **'Sonuç doğrulanamadı. Tekrar denemeden önce kaynak telefondan kontrol edin.'**
+  String get liveUnknown;
+
+  /// No description provided for @liveWa.
+  ///
+  /// In tr, this message translates to:
+  /// **'WhatsApp aramaları'**
+  String get liveWa;
+
+  /// No description provided for @liveWaGuide.
+  ///
+  /// In tr, this message translates to:
+  /// **'SIM’siz telefonda WhatsApp’ı açın. Kurulumda ⋮ menüsünden yardımcı cihaz olarak bağlanmayı seçin. WhatsApp hesabınızın olduğu telefonda Bağlı cihazlar → Cihaz bağla ile WhatsApp’ın QR kodunu okutun. Aramayı SIM’siz telefonda doğrudan WhatsApp’ta yanıtlayın.'**
+  String get liveWaGuide;
+
+  /// No description provided for @liveSettingsError.
+  ///
+  /// In tr, this message translates to:
+  /// **'Ayar açılamadı. Android uygulama ayarlarını kontrol edin.'**
+  String get liveSettingsError;
+
+  /// No description provided for @liveOkay.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tamam'**
+  String get liveOkay;
 
   /// No description provided for @appTitle.
   ///
@@ -167,37 +665,37 @@ abstract class AppLocalizations {
   /// No description provided for @roleMain.
   ///
   /// In tr, this message translates to:
-  /// **'Asıl Telefon'**
+  /// **'SIM’siz telefon'**
   String get roleMain;
 
   /// No description provided for @roleMainDesc.
   ///
   /// In tr, this message translates to:
-  /// **'Bildirimleri görür, aramaları reddedebilir, SMS’lere yanıt yazarsınız.'**
+  /// **'Bu telefonda gelen aramaları yanıtlayıp konuşabilir, SMS ve bildirimlere yanıt verebilirsin.'**
   String get roleMainDesc;
 
   /// No description provided for @roleSource.
   ///
   /// In tr, this message translates to:
-  /// **'Diğer Telefon'**
+  /// **'SIM kartlı telefon'**
   String get roleSource;
 
   /// No description provided for @roleSourceDesc.
   ///
   /// In tr, this message translates to:
-  /// **'SIM’in bulunduğu, arka planda arama ve SMS eventlerini yakalayan cihaz.'**
+  /// **'SIM kart bu telefonda. Aramaları, mesajları ve seçtiğin bildirimleri eşleşen telefona iletir.'**
   String get roleSourceDesc;
 
   /// No description provided for @roleMainSelected.
   ///
   /// In tr, this message translates to:
-  /// **'Asıl Telefon seçildi'**
+  /// **'SIM’siz telefon seçildi'**
   String get roleMainSelected;
 
   /// No description provided for @roleSourceSelected.
   ///
   /// In tr, this message translates to:
-  /// **'Diğer Telefon seçildi'**
+  /// **'SIM kartlı telefon seçildi'**
   String get roleSourceSelected;
 
   /// No description provided for @batteryDialogTitle.
@@ -365,8 +863,26 @@ abstract class AppLocalizations {
   /// No description provided for @pairingErrorConnectionFailed.
   ///
   /// In tr, this message translates to:
-  /// **'Bağlantı kurulamadı.'**
+  /// **'Diğer telefona ulaşılamadı. İki telefonu aynı Wi-Fi ağına bağlayın. VPN ve misafir ağı ayarlarını kontrol edin. Diğer telefonda QR ekranını açık tutup güncel kodu tekrar okutun.'**
   String get pairingErrorConnectionFailed;
+
+  /// No description provided for @pairingLanPermission.
+  ///
+  /// In tr, this message translates to:
+  /// **'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine için Yakındaki cihazlar iznini açıp tekrar deneyin.'**
+  String get pairingLanPermission;
+
+  /// No description provided for @pairingLanUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yerel ağ adresi bulunamadı. Wi-Fi ağına bağlanıp tekrar deneyin.'**
+  String get pairingLanUnavailable;
+
+  /// No description provided for @pairingListenerUnavailable.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu telefon eşleşme isteklerini dinlemiyor. Tekrar deneyin veya diğer telefondaki kodu okutun.'**
+  String get pairingListenerUnavailable;
 
   /// No description provided for @pairingErrorRejectedOrTimedOut.
   ///
@@ -803,7 +1319,7 @@ abstract class AppLocalizations {
   /// No description provided for @connBannerOffline.
   ///
   /// In tr, this message translates to:
-  /// **'Bağlantı yok. Eş cihaz aranıyor; aynı WiFi ağında olduğunuzdan emin olun.'**
+  /// **'Eşleşen telefon aranıyor. Aynı Wi-Fi ağını veya SIM kartlı telefonun Mobil Erişim Noktası’nı kullan.'**
   String get connBannerOffline;
 
   /// No description provided for @connErrorServerStartFailed.
@@ -1039,6 +1555,48 @@ abstract class AppLocalizations {
   /// In tr, this message translates to:
   /// **'{count} seçili'**
   String notificationsSelectedCount(int count);
+
+  /// No description provided for @notificationsClearAll.
+  ///
+  /// In tr, this message translates to:
+  /// **'Tümünü temizle'**
+  String get notificationsClearAll;
+
+  /// No description provided for @historyClearCalls.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} arama kaydı silinecek. Devam eden aramalar korunur.'**
+  String historyClearCalls(int count);
+
+  /// No description provided for @historyClearSms.
+  ///
+  /// In tr, this message translates to:
+  /// **'{count} SMS silinecek. Gönderilmekte olan mesajlar korunur.'**
+  String historyClearSms(int count);
+
+  /// No description provided for @historySourceScope.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu işlem bağlı cihazlardaki MirrorLine kopyalarını da siler. Telefonun kendi kayıtları korunur.'**
+  String get historySourceScope;
+
+  /// No description provided for @historyLocalScope.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalnızca bu cihazdaki MirrorLine geçmişi temizlenir.'**
+  String get historyLocalScope;
+
+  /// No description provided for @notificationsSourceScope.
+  ///
+  /// In tr, this message translates to:
+  /// **'Bu kayıtlar bağlı cihazlardaki MirrorLine listelerinden de silinir.'**
+  String get notificationsSourceScope;
+
+  /// No description provided for @notificationsLocalScope.
+  ///
+  /// In tr, this message translates to:
+  /// **'Yalnızca bu cihazdaki MirrorLine kayıtları silinir.'**
+  String get notificationsLocalScope;
 
   /// No description provided for @notificationsDeleteSelected.
   ///

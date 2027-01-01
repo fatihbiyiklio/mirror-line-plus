@@ -45,6 +45,25 @@ void main() {
     },
   );
 
+  test('unreachable QR address does not complete or persist pairing', () async {
+    final scanner = await _Device.create(
+      id: 'scanner-id',
+      name: 'Scanner',
+      role: 'main',
+      ip: '10.42.0.1',
+      port: 45678,
+      pairingKey: CryptoManager.generateKey(),
+      connectHandshakeSocket: (socket, ip, port, key) async => false,
+    );
+    addTearDown(scanner.dispose);
+    await _sendScannerRequest(scanner);
+    final state = scanner.pairing.state;
+    expect(state.errorCode, PairingErrorCode.connectionFailed);
+    expect(state.isWaitingForAccept, isFalse);
+    expect(state.isComplete, isFalse);
+    expect((await scanner.dao.getPeer())?.id, scanner.selfPeer.id);
+  });
+
   test('immediate accept completes before request write returns', () async {
     final key = CryptoManager.generateKey();
     final writeGate = Completer<void>();

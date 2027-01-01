@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:mirrorline/shared/widgets/date_header.dart';
 
@@ -19,6 +19,12 @@ class SelectableListScaffold<T> extends StatefulWidget {
   final String Function(T) itemKey;
   final SelectableItemBuilder<T> itemBuilder;
   final OnDeleteSelected<T> onDeleteSelected;
+
+  /// Resolve complete groups at confirmation time, including hidden pages.
+  final List<T> Function()? deletionSnapshot;
+  final String? clearAllLabel;
+  final String? clearAllSummary;
+  final Future<void> Function()? onClearAll;
   final String emptyMessage;
   final String selectModeTooltip;
   final String Function(int count) selectedCountLabel;
@@ -64,6 +70,10 @@ class SelectableListScaffold<T> extends StatefulWidget {
     required this.itemKey,
     required this.itemBuilder,
     required this.onDeleteSelected,
+    this.deletionSnapshot,
+    this.clearAllLabel,
+    this.clearAllSummary,
+    this.onClearAll,
     required this.emptyMessage,
     required this.selectModeTooltip,
     required this.selectedCountLabel,
@@ -91,6 +101,7 @@ class SelectableListScaffold<T> extends StatefulWidget {
 
 class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
   bool _selecting = false;
+  bool _deleting = false;
   final Set<String> _selected = {};
   final ScrollController _scrollController = ScrollController();
 
@@ -127,7 +138,28 @@ class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
     }
 
     return Scaffold(
-      body: _buildList(context),
+      body: !_selecting && widget.clearAllLabel != null
+          ? Column(
+              children: [
+                Align(
+                  alignment: AlignmentDirectional.centerEnd,
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(end: 12),
+                    child: TextButton.icon(
+                      onPressed:
+                          widget.onClearAll != null &&
+                              widget.clearAllSummary == null
+                          ? null
+                          : () => _showDeleteDialog(context, all: true),
+                      icon: const Icon(Icons.delete_sweep_outlined),
+                      label: Text(widget.clearAllLabel!),
+                    ),
+                  ),
+                ),
+                Expanded(child: _buildList(context)),
+              ],
+            )
+          : _buildList(context),
       appBar: _buildAppBar(),
       floatingActionButton: (_selecting || widget.useAppBarEntryPoint)
           ? null
@@ -260,32 +292,39 @@ class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
     });
   }
 
-  void _showDeleteDialog(BuildContext context) {
-    final selectedItems = widget.items
-        .where((item) => _selected.contains(widget.itemKey(item)))
+  Future<void> _showDeleteDialog(
+    BuildContext context, {
+    bool all = false,
+  }) async {
+    if (_deleting) return;
+    final selectedItems = (widget.deletionSnapshot?.call() ?? widget.items)
+        .where((item) => all || _selected.contains(widget.itemKey(item)))
         .toList();
-
-    showDialog(
+    if (selectedItems.isEmpty) {
+      _exitSelectionMode();
+      return;
+    }
+    final success = widget.deletedMessage;
+    final failed = AppLocalizations.of(context).historyDeleteError;
+    final messenger = ScaffoldMessenger.of(context);
+    final delete = widget.onDeleteSelected;
+    final title = all ? widget.clearAllLabel! : widget.deleteTitle;
+    final clear = all ? widget.onClearAll : null;
+    final confirmation = all && widget.clearAllSummary != null
+        ? widget.clearAllSummary!
+        : widget.deleteConfirm(selectedItems);
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: Text(widget.deleteTitle),
-        content: Text(widget.deleteConfirm(selectedItems)),
+        title: Text(title),
+        content: Text(confirmation),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
             child: Text(AppLocalizations.of(context).commonCancel),
           ),
           TextButton(
-            onPressed: () async {
-              await widget.onDeleteSelected(context, selectedItems);
-              if (context.mounted) {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(widget.deletedMessage)));
-              }
-              _exitSelectionMode();
-            },
+            onPressed: () => Navigator.pop(dialogContext, true),
             child: Text(
               AppLocalizations.of(context).commonDelete,
               style: TextStyle(color: Theme.of(context).colorScheme.error),
@@ -294,6 +333,25 @@ class _SelectableListScaffoldState<T> extends State<SelectableListScaffold<T>> {
         ],
       ),
     );
+    if (confirmed != true || !context.mounted || _deleting) return;
+    _deleting = true;
+    try {
+      if (clear != null) {
+        await clear();
+      } else {
+        await delete(context, selectedItems);
+      }
+      if (mounted) _exitSelectionMode();
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(success)));
+      }
+    } catch (_) {
+      if (messenger.mounted) {
+        messenger.showSnackBar(SnackBar(content: Text(failed)));
+      }
+    } finally {
+      _deleting = false;
+    }
   }
 }
 

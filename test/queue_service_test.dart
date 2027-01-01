@@ -44,7 +44,10 @@ void main() {
           id: 1,
           type: 'sms',
           payload: 'expired',
-          createdAt: now.subtract(SecurityConstants.queueItemTtl),
+          // The DAO uses a strict cutoff. Two clock reads can be identical.
+          createdAt: now.subtract(
+            SecurityConstants.queueItemTtl + const Duration(milliseconds: 1),
+          ),
         ),
         QueueItem(
           id: 2,

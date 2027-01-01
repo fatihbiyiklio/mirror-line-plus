@@ -1,8 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
+import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/notifications/notification_group_detail_screen.dart';
 import 'package:mirrorline/features/notifications/notification_group_provider.dart';
 import 'package:mirrorline/shared/widgets/empty_state.dart';
@@ -14,11 +15,16 @@ class NotificationsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final groupsState = ref.watch(notificationGroupsPaginatedProvider);
-    final groups = groupsState.items;
+    final groups = groupsState.items.isEmpty && !groupsState.isLoading
+        ? ref.watch(notificationGroupsProvider)
+        : groupsState.items;
+    final source = ref.watch(peerFacadeProvider)?.role == 'source';
     final l = AppLocalizations.of(context);
 
     return SelectableListScaffold(
       items: groups,
+      deletionSnapshot: () => ref.read(notificationGroupsProvider),
+      clearAllLabel: l.notificationsClearAll,
       itemKey: (group) => group.key,
       dateHeaderOf: (group) => group.lastEvent.timestamp,
       onLoadMore: ref
@@ -49,9 +55,9 @@ class NotificationsScreen extends ConsumerWidget {
       selectedCountLabel: (count) => l.notificationsSelectedCount(count),
       deleteTooltip: l.commonDeleteSelected,
       deleteTitle: l.notificationsDeleteSelected,
-      deleteConfirm: (selectedGroups) => l.notificationsDeleteConfirmBody(
-        _flattenEventIds(selectedGroups).length,
-      ),
+      deleteConfirm: (selectedGroups) =>
+          '${l.notificationsDeleteConfirmBody(_flattenEventIds(selectedGroups).length)}\n\n'
+          '${source ? l.notificationsSourceScope : l.notificationsLocalScope}',
       deletedMessage: l.notificationsDeleted,
       onDeleteSelected: (context, selectedGroups) async {
         await ref

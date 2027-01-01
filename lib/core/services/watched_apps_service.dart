@@ -14,8 +14,9 @@ final watchedAppsProvider =
     });
 
 class WatchedAppsNotifier extends StateNotifier<Set<String>> {
+  late final Future<void> initialized;
   WatchedAppsNotifier() : super(const {}) {
-    load();
+    initialized = load();
   }
 
   // Public (unlike LocaleNotifier._load, which this otherwise copies) so

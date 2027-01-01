@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/peer.dart';
@@ -8,6 +8,7 @@ import 'package:mirrorline/core/services/permission_service.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
+import 'package:mirrorline/features/connection/live_actions.dart';
 import 'package:mirrorline/features/connection/connection_status_provider.dart';
 import 'package:mirrorline/features/pairing/pairing_screen.dart';
 import 'package:mirrorline/features/pairing/local_pairing_identity.dart';
@@ -16,7 +17,9 @@ import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/pairing/role_selection_screen.dart';
 import 'package:mirrorline/features/pairing/widgets/qr_display.dart';
 import 'package:mirrorline/features/settings/diagnostics_screen.dart';
+import 'package:mirrorline/features/settings/desktop_pairing.dart';
 import 'package:mirrorline/features/settings/settings_controller.dart';
+import 'package:mirrorline/features/setup/setup_screen.dart';
 import 'package:mirrorline/features/settings/watched_apps_screen.dart';
 
 class SettingsScreen extends ConsumerStatefulWidget {
@@ -76,6 +79,22 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.md),
       children: [
+        Card(
+          child: ListTile(
+            leading: const Icon(Icons.fact_check_outlined),
+            title: Text(AppLocalizations.of(context).setupHeader),
+            trailing: const Icon(Icons.chevron_right_rounded),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (_) => peer == null
+                    ? const RoleSelectionScreen()
+                    : SetupScreen(role: peer.role),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
         _ThisDeviceSection(
           peer: peer,
           selfDeviceName: _selfDeviceName,
@@ -91,7 +110,28 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
             isConnecting: isConnecting,
             onForceConnect: () => _showForceConnectDialog(context, ref),
           ),
+          if (peer.role == 'source') ...[
+            const SizedBox(height: AppSpacing.lg),
+            const _SectionTitle(
+              icon: Icons.desktop_windows_rounded,
+              title: 'Windows bağlantısı',
+            ),
+            _SectionCard(
+              padding: EdgeInsets.zero,
+              child: ListTile(
+                title: const Text('Bilgisayarı eşleştir veya yönet'),
+                subtitle: const Text('Aramalar, SMS ve bildirimler'),
+                trailing: const Icon(Icons.chevron_right_rounded),
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const DesktopPairing()),
+                ),
+              ),
+            ),
+          ],
         ],
+        const SizedBox(height: AppSpacing.lg),
+        _PhoneControls(peer: peer),
         const SizedBox(height: AppSpacing.lg),
         _ConnectionDiagnosticsSection(status: status),
         const SizedBox(height: AppSpacing.lg),
@@ -532,7 +572,7 @@ class _PairedDeviceSection extends StatelessWidget {
                 value: '${peer.ip}:${peer.port}',
               ),
               _InfoRow(
-                label: l.settingsPort,
+                label: l.settingsRoleLabel,
                 value:
                     '${peer.role == 'main' ? l.roleSource : l.roleMain}${l.settingsCounterpartSuffix}',
               ),
@@ -742,6 +782,160 @@ class _PairingActionsSection extends StatelessWidget {
                       ),
                 icon: const Icon(Icons.swap_horiz_rounded),
                 label: Text(l.settingsChangeRole),
+              ),
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+final _accessProvider = FutureProvider.autoDispose
+    .family<bool, (Peer, LiveAction)>(
+      (ref, key) => LiveAccess.allowed(key.$1, key.$2),
+    );
+
+final _sharedProvider = FutureProvider.autoDispose.family<bool, Peer>(
+  (ref, peer) => LiveAccess.sharedOnly(peer),
+);
+
+class _PhoneControls extends ConsumerWidget {
+  const _PhoneControls({required this.peer});
+  final Peer? peer;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final l = AppLocalizations.of(context);
+    final source = peer?.role == 'source';
+    final controller = ref.read(settingsControllerProvider);
+    final shared = source
+        ? ref.watch(_sharedProvider(peer!)).valueOrNull
+        : null;
+    void failed() {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l.liveSettingsError)));
+      }
+    }
+
+    Widget sound(IconData icon, String title, String type) => ListTile(
+      leading: Icon(icon),
+      title: Text(title),
+      trailing: const Icon(Icons.chevron_right_rounded),
+      onTap: () async {
+        if (!await controller.openSound(type)) failed();
+      },
+    );
+
+    Widget access(LiveAction action, String title, String body) {
+      final target = peer!;
+      final provider = _accessProvider((target, action));
+      final value = ref.watch(provider).valueOrNull;
+      return SwitchListTile(
+        title: Text(title),
+        subtitle: Text(body),
+        value: value ?? false,
+        onChanged: value == null
+            ? null
+            : (enabled) async {
+                if (!await controller.setAccess(target, action, enabled)) {
+                  failed();
+                }
+                if (context.mounted) ref.invalidate(provider);
+              },
+      );
+    }
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _SectionTitle(icon: Icons.tune_rounded, title: l.liveTitle),
+        _SectionCard(
+          padding: EdgeInsets.zero,
+          child: Column(
+            children: [
+              if (source && peer!.publicKey.isNotEmpty) ...[
+                access(LiveAction.voice, l.liveAllowAnswer, l.liveSourceInfo),
+                SwitchListTile(
+                  title: Text(l.sharedTitle),
+                  subtitle: Text(l.sharedHint),
+                  value: shared ?? false,
+                  onChanged: shared == null
+                      ? null
+                      : (value) async {
+                          if (!await controller.preferShared(peer!, value)) {
+                            failed();
+                          }
+                          if (context.mounted) {
+                            ref.invalidate(_sharedProvider(peer!));
+                          }
+                        },
+                ),
+                access(LiveAction.reply, l.liveAllowReply, l.liveReplyInfo),
+              ],
+              if (!source) ...[
+                ListTile(
+                  leading: const Icon(Icons.mic_rounded),
+                  title: Text(l.voicePrepare),
+                  subtitle: Text(l.liveAudioInfo),
+                  onTap: () async {
+                    final granted = await controller.prepareHandset();
+                    if (!context.mounted) return;
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          granted ? l.voiceReady : l.liveSettingsError,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.fullscreen_rounded),
+                  title: Text(l.voiceFullScreen),
+                  subtitle: Text(l.voiceFullScreenHint),
+                  trailing: const Icon(Icons.open_in_new_rounded),
+                  onTap: () async {
+                    if (!await controller.fullScreenSettings()) failed();
+                  },
+                ),
+                sound(Icons.ring_volume_rounded, l.liveCallSound, 'call'),
+                sound(Icons.sms_outlined, l.liveSmsSound, 'sms'),
+                sound(
+                  Icons.notifications_outlined,
+                  l.liveAppSound,
+                  'mirrored_notification',
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 8,
+                  ),
+                  child: Text(
+                    l.liveSoundHint,
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ),
+              ],
+              ListTile(
+                leading: const Icon(Icons.phone_in_talk_outlined),
+                title: Text(l.liveWa),
+                trailing: const Icon(Icons.info_outline),
+                onTap: () => showDialog<void>(
+                  context: context,
+                  builder: (ctx) => AlertDialog(
+                    title: Text(l.liveWa),
+                    content: SingleChildScrollView(child: Text(l.liveWaGuide)),
+                    actions: [
+                      TextButton(
+                        onPressed: () => Navigator.pop(ctx),
+                        child: Text(l.liveOkay),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ],
           ),

@@ -6,6 +6,17 @@ import 'package:mirrorline/features/connection/connection_status_provider.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test('losing the LAN address clears the QR endpoint, not the peer', () {
+    final notifier = ConnectionStatusNotifier();
+    notifier.setLocalIp('192.168.0.5');
+    notifier.setPeerIp('192.168.0.6');
+    notifier.setServer(45678, true);
+    notifier.setLocalIp(null);
+    expect(notifier.state.localIp, isNull);
+    expect(notifier.state.peerIp, '192.168.0.6');
+    expect(notifier.state.serverRunning, isTrue);
+  });
+
   test('initial status is idle with empty log', () {
     final notifier = ConnectionStatusNotifier();
     final status = notifier.state;

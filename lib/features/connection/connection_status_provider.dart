@@ -105,6 +105,7 @@ class ConnectionStatus {
 
   ConnectionStatus copyWith({
     String? localIp,
+    bool clearLocalIp = false,
     String? peerIp,
     String? lastBeaconIp,
     DateTime? lastBeaconAt,
@@ -118,7 +119,7 @@ class ConnectionStatus {
     bool? forceConnectActive,
     List<DiscoveryLogEntry>? discoveryLog,
   }) => ConnectionStatus(
-    localIp: localIp ?? this.localIp,
+    localIp: clearLocalIp ? null : localIp ?? this.localIp,
     peerIp: peerIp ?? this.peerIp,
     lastBeaconIp: lastBeaconIp ?? this.lastBeaconIp,
     lastBeaconAt: lastBeaconAt ?? this.lastBeaconAt,
@@ -142,7 +143,8 @@ final connectionStatusProvider =
 class ConnectionStatusNotifier extends StateNotifier<ConnectionStatus> {
   ConnectionStatusNotifier() : super(const ConnectionStatus());
 
-  void setLocalIp(String? ip) => state = state.copyWith(localIp: ip);
+  void setLocalIp(String? ip) =>
+      state = state.copyWith(localIp: ip, clearLocalIp: ip == null);
 
   void setPeerIp(String? ip) => state = state.copyWith(peerIp: ip);
 

@@ -1,7 +1,7 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:mirrorline/core/services/permission_service.dart';
+import 'package:mirrorline/features/setup/setup_screen.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/pairing/role_selection_controller.dart';
 
@@ -61,57 +61,9 @@ class RoleSelectionScreen extends ConsumerWidget {
     await ref.read(roleSelectionControllerProvider).selectRole(role);
     if (!context.mounted) return;
 
-    // The Source device (the one holding the SIM) is the one that must
-    // keep running reliably in the background -- ask for the battery
-    // optimization exemption right now, while we have the user's
-    // attention, instead of leaving it as an easy-to-miss Settings toggle.
-    if (role == 'source') {
-      await _offerBatteryExemption(context);
-    }
-
-    if (context.mounted) {
-      Navigator.pop(context);
-      final l = AppLocalizations.of(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            role == 'main' ? l.roleMainSelected : l.roleSourceSelected,
-          ),
-        ),
-      );
-    }
-  }
-
-  Future<void> _offerBatteryExemption(BuildContext context) async {
-    if (await PermissionService.isBatteryOptimizationIgnored()) return;
-    if (!context.mounted) return;
-
-    final proceed = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) {
-        final l = AppLocalizations.of(ctx);
-        return AlertDialog(
-          icon: const Icon(Icons.battery_charging_full_rounded),
-          title: Text(l.batteryDialogTitle),
-          content: Text(l.batteryDialogBody),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.of(ctx).pop(false),
-              child: Text(l.later),
-            ),
-            FilledButton(
-              onPressed: () => Navigator.of(ctx).pop(true),
-              child: Text(l.setupNow),
-            ),
-          ],
-        );
-      },
+    Navigator.of(context).pushReplacement(
+      MaterialPageRoute(builder: (_) => SetupScreen(role: role)),
     );
-
-    if (proceed == true) {
-      await PermissionService.requestIgnoreBatteryOptimizations();
-    }
   }
 }
 

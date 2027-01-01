@@ -1,72 +1,114 @@
-# MirrorLine
+# MirrorLine Plus
 
-*Serverless, end-to-end encrypted call & SMS mirroring between two Android phones.*
+**Tek SIM kartla iki Android telefon ve bir Windows bilgisayar.** SIM kartlı telefona gelen aramaları ikinci telefonunuzdan veya bilgisayarınızdan yanıtlayın. SMS gönderin, seçtiğiniz uygulamaların bildirimlerini görün ve desteklenen mesajlara cevap verin.
 
-Sunucusuz, uçtan uca şifreli iki Android telefon arası arama ve SMS senkronizasyonu.
-Veri hiçbir zaman üçüncü parti bir sunucudan geçmez — iki telefon aynı yerel ağda
-doğrudan birbirine bağlanır.
+Cihazlar aynı Wi-Fi ağı veya SIM kartlı telefonun mobil erişim noktası üzerinden doğrudan haberleşir. MirrorLine için hesap ya da ayrı bir sunucu gerekmez.
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+[**0.9.4 sürümünü indir**](https://github.com/fatihbiyiklio/mirror-line-plus/releases/tag/0.9.4) · [Kurulum](#kurulum) · [Görüşme sesi](#görüşme-sesi) · [Sorun giderme](#sorun-giderme) · [Kaynak kod](#kaynak-kod)
 
-**Diller:** Türkçe (bu bölüm) · [English](#english)
+![MirrorLine Plus Windows uygulamasının genel bakışı. Örnek SMS, arama ve bildirimler aynı zaman çizelgesinde.](docs/Windows-11.png)
 
-## Kullanım Senaryosu
+*Windows uygulamasından örnek görünüm. Görseldeki kayıtlar test verisidir.*
 
-Türkiye'de yurt dışından getirilen telefonlar, IMEI kaydı yapılmadan yalnızca
-sınırlı bir süre (takvim yılı içinde 120 gün) mobil şebekeye bağlanabilir; süre
-dolduğunda cihazın arama, SMS ve mobil veri erişimi kesilir — yalnızca Wi-Fi
-çalışmaya devam eder. Yaygın çözüm: SIM'leri yurt içi (kayıtlı) pahalı olmayan
-ikinci bir telefona takmak. Ama bu kez de asıl telefonunuz aramaları, SMS'leri
-ve bildirimleri kaçırır.
+## İndir
 
-MirrorLine bu iki telefonu tek bir kullanıcı deneyiminde birleştirir: SIM'li
-kayıtlı telefon (Source) sadece arka planda hattı taşır; siz her şeyi kendi
-telefonunuzdan (Main) görürsünüz — aramalar, mesajlar, bildirimler. İnternete ya
-da sunucuya gerek yok, iki telefon aynı WiFi'a bağlı olunca doğrudan konuşur.
+| Dosya | Kullanım |
+| --- | --- |
+| [Android ARM64 · APK](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/MirrorLine-Plus-0.9.4-android-arm64.apk) | Aynı APK’yı iki telefona da kurun. İlk açılışta her telefona ayrı rol verin. |
+| [Windows x64 · ZIP](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/MirrorLine-Plus-0.9.4-windows-x64.zip) | Java 17 pakete dahildir. ZIP’in **tamamını** yazabildiğiniz bir klasöre çıkarın ve **MirrorLine Plus.cmd** dosyasını açın. |
+| [SHA256SUMS.txt](https://github.com/fatihbiyiklio/mirror-line-plus/releases/download/0.9.4/SHA256SUMS.txt) | İndirdiğiniz dosyanın özetini PowerShell’de `Get-FileHash .\dosya-adı -Algorithm SHA256` ile karşılaştırabilirsiniz. |
 
-## Lisans
+> [!IMPORTANT]
+> Bu sürüm deneme amaçlıdır. APK, hata ayıklama kapalı olarak derlenir ve mevcut Plus test kurulumlarının anahtarıyla imzalanır. Android’de arama sesinin aktarılması cihazın ses altyapısına bağlıdır. Yalnızca kendi kontrolünüzdeki cihazlarla ve güvendiğiniz ağlarda kullanın. SMS paylaşımı tek kullanımlık doğrulama kodlarını da kapsar.
 
-[Apache License 2.0](LICENSE).
+## Kurulum
 
----
+### 1. İki Android telefonu eşleştirin
 
-*Bu proje geliştirilirken Ollama Cloud, OpenCode ve Claude Code kullanılmıştır.*
+1. Her iki telefonu aynı Wi-Fi ağına bağlayın. Dışarıda SIM kartlı telefonun **Mobil Erişim Noktası** özelliğini açıp diğer cihazları bu ağa bağlayabilirsiniz.
+2. Birinde **SIM kartlı telefon**, diğerinde **SIM’siz telefon** rolünü seçin. İlk açılışta kullanacağınız özelliklerin izinlerini verin. Bu ekrana **Ayarlar → İzinler ve kurulum rehberi** üzerinden dönebilirsiniz.
+3. SIM kartlı telefonda **QR Göster**’e, diğerinde **QR Tara**’ya dokunun. Kodu okutun ve eşleşmeyi onaylayın. Ağ değiştiğinde yeniden QR okutmanız gerekmez.
+4. Uygulama bildirimleri için SIM kartlı telefonda bildirim erişimini açın ve izlenecek uygulamaları seçin. Kilitliyken gelen arama ekranı için ikinci telefonda bildirim ve tam ekran izinlerini kontrol edin.
 
-<br>
+### 2. Windows bilgisayarı ekleyin
 
----
+Önce Android telefonları eşleştirin. Windows erişimi bu eşleşmeye bağlıdır.
 
-<a id="english"></a>
+1. Bilgisayarı da aynı ağa bağlayın. **MirrorLine Plus.cmd** ilk çalıştırmada aynı klasörde bir kısayol oluşturur.
+2. SIM kartlı telefonda **Ayarlar → Windows bağlantısı → Bilgisayarı eşleştir veya yönet** yolunu izleyin.
+3. Bilgisayara vereceğiniz erişimleri seçin. **Aramaları yanıtla ve reddet**, **SMS oku ve gönder** ve **Bildirimleri gör ve yanıtla** bağımsızdır. Bildirimler için üçüncü kutuyu ayrıca açın.
+4. **Kod oluştur**’a dokunun. Ekranı açık tutup sekiz karakterli kodu yalnızca kendi bilgisayarınıza girin. Kod 60 saniyede bir yenilenir. Ekranı kapatınca kullanılmamış kod geçersiz olur.
+5. Sonraki bağlantılar otomatik kurulur. Paylaşım izinlerini değiştirmek için eşleşmeyi kaldırmanız gerekmez.
 
-# MirrorLine (English)
+Windows’ta **Ayarlar** üzerinden mikrofon, ses çıkışı ve oturum açıldığında çalıştırma seçeneklerini düzenleyin. **Ctrl + F** ile geçmişte arayın. Pencereyi kapattığınızda uygulama sistem tepsisinde çalışmaya devam edebilir. Tamamen kapatmak için tepsi simgesine sağ tıklayıp **Çıkış**’ı seçin.
 
-**Languages:** [Türkçe](#mirrorline) · English (this section)
+## Görüşme sesi
 
-Serverless, end-to-end encrypted call and SMS mirroring between two Android phones.
-Data never passes through a third-party server — the two phones connect to each
-other directly over the local network.
+Normal SIM aramalarında ilk yanıtlayan cihaz görüşmeyi alır. **İki yönlü ses** için SIM kartlı telefonda [Shizuku](https://shizuku.rikka.app/) çalışmalı ve MirrorLine Plus yetkilendirilmiş olmalıdır. SMS ve bildirim aktarımı için Shizuku gerekmez.
 
-[![License: Apache 2.0](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
+- **SIM kartlı telefonda** kurulum rehberindeki kablosuz hata ayıklama adımlarını izleyin. Shizuku’yu başlatıp uygulamaya izin verin. **Ayarlar → Sesler ve telefon kontrolü → Eşleşen telefondan yanıtla ve konuş** seçeneğini açın. Telefon yeniden başladığında Shizuku’yu tekrar başlatmanız gerekebilir.
+- **SIM’siz telefonda** mikrofonu ve bildirimleri hazırlayın. Çağrı ekranından yanıtlayabilir, reddedebilir, mikrofonu kapatabilir, hoparlörü açabilir veya görüşmeyi sonlandırabilirsiniz.
+- **Windows’ta** gelen aramayı yanıtlamadan önce kullanılacak mikrofonu ve ses çıkışını kontrol edin.
 
-## Use Case
+> [!WARNING]
+> **Paylaşımlı ses** uyarısı görünüyorsa SIM kartlı telefonun mikrofonu ve ahizesi açık kalabilir. Özel bir görüşmeden önce karşı tarafın onayıyla iki telefonu ayrı odalarda deneyin. İkinci cihazda mikrofonu kapatmanın ana telefonu da susturacağını varsaymayın.
 
-In Turkey, phones brought from abroad can only connect to the mobile network
-for a limited period (120 days within a calendar year) without an IMEI
-registration; once that expires, the device loses calls, SMS, and mobile data —
-only Wi-Fi keeps working. A common workaround is putting the SIMs into a cheap,
-locally-registered second phone — but then your main phone misses the calls,
-texts, and notifications.
+Geliştirme sırasında Galaxy A57 (Android 17) ve Galaxy A23 (Android 14) ile telefonlar arası ses ve Windows üzerinden iki yönlü ses denendi. Bu sonuç her modelde aynı ses yönlendirmesinin kullanılabileceğini garanti etmez. Windows’tan yeni bir hücresel arama başlatma, devam eden görüşmeyi başka cihaza devretme ve WhatsApp arama sesini aktarma bu sürümün kapsamı dışındadır.
 
-MirrorLine fuses those two phones into one experience: the SIM-holding,
-registered phone (Source) simply carries the line in the background, while you
-see everything on your own phone (Main) — calls, messages, notifications. No
-internet, no server; the two phones talk to each other directly over the same
-Wi-Fi network.
+## Geçmiş ve silme
 
-## License
+**0.9.4 ile** Windows uygulaması kapatılıp açıldığında geçmiş ve telefon adı korunur. Bağlantı kurulunca telefonun MirrorLine geçmişinde bulunan ve paylaşımına izin verilen kayıtlar özgün tarihleriyle birleştirilir. Bilgisayar kapalıyken gelen kayıtlar yeniden zil çaldırmaz. Telefonda tutulmayan eski mesajlar ve aramalar sistem uygulamalarından içe aktarılmaz.
 
-[Apache License 2.0](LICENSE).
+| İşlem | Sonuç |
+| --- | --- |
+| SIM kartlı telefonda SMS, Aramalar veya Bildirimler → **Tümünü temizle** | İlgili MirrorLine kayıtları bağlı cihazlardan da kaldırılır. Devam eden aramalar, gönderilmekte olan SMS’ler ve onay ekranı açıldıktan sonra gelen kayıtlar korunur. |
+| SIM kartlı telefonda tek bir bildirimi silme | Aynı bildirim bağlı cihazlardan da kaldırılır. Tekil SMS ve arama silme işlemleri yereldir. |
+| Windows’ta veya SIM’siz telefonda temizleme | Yalnızca o cihazdaki kopyalar silinir. Windows’ta **Genel bakış** tüm kategorileri kapsar. Temizlenen kayıtlar aynı eşleşme sırasında yeniden gösterilmez. |
+| Windows’ta **Eşleşmeyi kaldır** | Bilgisayardaki eşleşme, geçmiş ve silme bilgileri kaldırılır. Yeni bir eşleşme telefonda kalan kayıtları tekrar getirebilir. |
 
----
+Bu işlemler telefonun kendi Mesajlar ve Telefon uygulamalarındaki geçmişi silmez. Android bildirim panelinden bir bildirimi kaydırmak da MirrorLine geçmişini silmez. **Yanıtla** yalnızca uygulamanın hızlı yanıt sunduğu etkin bildirimlerde çalışır.
 
-*This project was built with the help of Ollama Cloud, OpenCode, and Claude Code.*
+## Gizlilik
+
+- Windows kodu, TLS oturumu içinde J-PAKE ile doğrulanır. Sonraki bağlantılarda kayıtlı telefon sertifikası kontrol edilir. Hata raporlarına eşleşme kodu, QR görüntüsü veya mesaj içeriği eklemeyin.
+- Windows geçmişi, eşleşmeye bağlı bir anahtarla AES-GCM kullanılarak şifrelenir. Geçmiş ve eşleşme verileri `%LOCALAPPDATA%\MirrorLinePlus` altında tutulur. Aynı kullanıcı hesabıyla çalışan yazılımlar eşleşme bilgilerine erişebilir. Görüşme sesi ve bildirim yanıt yetkileri geçmişe kaydedilmez.
+- İzinleri kapatmak daha önce bilgisayara aktarılmış kayıtları silmeyebilir. Erişimi sonlandırırken önce telefondan bilgisayarı kaldırın, sonra Windows’ta **Eşleşmeyi kaldır**’ı seçin.
+- Aramalar ve SMS’ler SIM kartlı telefonun hattını kullanır. Operatörünüzün ücretleri geçerli olabilir.
+
+## Sorun giderme
+
+| Belirti | Kontrol |
+| --- | --- |
+| Kod kabul edilmiyor veya cihaz bulunamıyor | Aynı yerel ağda olduğunuzu doğrulayın. Misafir ağı cihazları birbirinden ayırabilir. Yerel ağ iznini ve güncel kodu kontrol edin. |
+| SMS geliyor ama uygulama bildirimleri gelmiyor | Telefonda bildirim erişimi ve izlenen uygulamalar ile Windows bağlantısındaki **Bildirimleri gör ve yanıtla** iznini kontrol edin. |
+| Çağrı yanıtlanıyor ama ses telefonda kalıyor | Shizuku’nun çalıştığını, ses aktarımının açık olduğunu ve yanıtlayan cihazda mikrofon iznini kontrol edin. |
+| Bilgisayar kapalıyken gelen bir kayıt görünmüyor | Kaydın SIM kartlı telefondaki MirrorLine listesinde durduğunu ve o kategorinin paylaşıldığını doğrulayın. |
+
+Yerel ağda Android bağlantısı TCP 45678 ve UDP 45679, Windows bağlantısı TCP 45679 ve UDP 45683 kullanır. Yönlendiricide internete port açmanız gerekmez.
+
+## Kaynak kod
+
+Android uygulaması Flutter ve yerel Android bileşenlerini kullanır. Windows istemcisi Java 17 ve Swing ile [desktop](desktop) dizinindedir. Depodaki standart Flutter `windows/` klasörü bu istemciyi derlemez.
+
+Android için bu sürümde Flutter 3.50.4, JDK 17 ve Android SDK 37 kullanıldı. Windows’ta Flutter eklentileri için sembolik bağlantı desteği gerekebilir.
+
+```sh
+flutter pub get
+dart analyze --fatal-infos
+flutter test
+flutter build apk --release --target-platform android-arm64 --no-tree-shake-icons
+```
+
+Android uygulama kimliği mevcut Plus kurulumlarıyla uyumluluk için `io.github.yildizib.mirrorline.qrtest` olarak korunur. Varsayılan Gradle ayarı yerel test anahtarını kullanır. Kendi dağıtımınız için imzalama ayarını yapılandırın ve özel anahtarınızı depo dışında saklayın. Farklı imzayla üretilen APK mevcut kurulumun üzerine yüklenemez.
+
+Windows x64 JDK 17 kurulu ve `JAVA_HOME` tanımlıysa proje kökünde PowerShell ile çalıştırın.
+
+```powershell
+.\desktop\build.ps1 -Package
+```
+
+Betiğin derleme ve test adımları başarılıysa ZIP dosyası `desktop/dist` içinde oluşur. Yalnızca derleyip test etmek için `-Package` seçeneğini çıkarın. Örnek ekranlar sentetik verilerle üretilir.
+
+## Lisans ve katkılar
+
+MirrorLine Plus, [yildizib/mirror-line](https://github.com/yildizib/mirror-line) projesinin 0.4.0 sürümü temel alınarak geliştirildi. Özgün proje ve Plus değişiklikleri [Apache Lisansı 2.0](LICENSE) kapsamındadır. [Değişiklik ve atıf bilgileri](NOTICE) · [Shizuku API](android/app/libs/Shizuku-LICENSE.txt) · [Windows bağımlılıkları](desktop/NOTICE.txt)

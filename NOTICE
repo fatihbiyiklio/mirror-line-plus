@@ -1,0 +1,13 @@
+MirrorLine Plus
+A modified distribution of MirrorLine (https://github.com/yildizib/mirror-line).
+Based on upstream v0.4.0, commit b5702858518639ab029f7aa23dc5109bf8eef4df.
+Original copyright and attribution notices remain with the respective authors.
+Distributed under the Apache License, Version 2.0. See LICENSE.
+
+Changes in the Plus edition include local hotspot support, revised Android
+permissions and setup, experimental cellular audio, simultaneous Android and
+Windows clients, desktop pairing, permissions and offline history sync.
+
+The Shizuku API libraries are under the MIT license (android/app/libs/Shizuku-LICENSE.txt).
+Gson and Bouncy Castle notices are included in desktop/NOTICE.txt.
+The Windows download includes its own Java runtime and notices under runtime/.

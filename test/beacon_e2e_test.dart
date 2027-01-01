@@ -11,7 +11,12 @@ void main() {
   test('broadcaster -> listener end to end', () async {
     final received = Completer<BeaconInfo>();
     final listener = BeaconListener();
-    await listener.start(onBeacon: received.complete);
+    // Broadcasts can arrive via multiple interfaces before stop() runs.
+    await listener.start(
+      onBeacon: (info) {
+        if (!received.isCompleted) received.complete(info);
+      },
+    );
 
     final broadcaster = BeaconBroadcaster();
     await broadcaster.start(

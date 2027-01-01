@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/call_event.dart';
 import 'package:mirrorline/core/services/locale_service.dart';
@@ -83,8 +85,12 @@ final callGroupsPaginatedProvider =
     ) {
       final notifier = CallGroupPaginated(ref);
       Future.microtask(() => notifier.loadInitial());
-      ref.listen(callFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(callFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion(after);
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
       return notifier;
     });

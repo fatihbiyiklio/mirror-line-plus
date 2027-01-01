@@ -156,6 +156,16 @@ class SmsMessageDao {
     await db.delete('sms_message', where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<void> deleteMany(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _database;
+    final batch = db.batch();
+    for (final id in ids) {
+      batch.delete('sms_message', where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> deleteAll() async {
     final db = await _database;
     await db.delete('sms_message');

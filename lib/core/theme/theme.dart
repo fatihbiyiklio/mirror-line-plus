@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 
 /// Shared spacing scale so paddings/gaps stay consistent across screens.
 abstract class AppSpacing {

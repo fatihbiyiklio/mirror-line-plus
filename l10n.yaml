@@ -4,3 +4,6 @@ output-localization-file: app_localizations.dart
 output-class: AppLocalizations
 nullable-getter: false
 output-dir: lib/l10n
+header: |
+  // Flutter 3.50 still generates GlobalMaterialLocalizations for the SDK delegates.
+  // ignore_for_file: deprecated_member_use

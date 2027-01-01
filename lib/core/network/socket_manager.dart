@@ -216,10 +216,10 @@ class SocketManager {
         await _authCompleter?.future.timeout(
           SecurityConstants.authenticationTimeout,
         );
-        return true;
+        return identical(_client, socket) && _authed;
       } catch (e) {
         _logger.w('Auth failed during connect: $e');
-        _handleClosed();
+        _handleSocketClosed(socket);
         return false;
       }
     } catch (e) {
@@ -229,6 +229,8 @@ class SocketManager {
   }
 
   void _accept(Socket socket) {
+    _finishPendingHandshake();
+    _clientAuthTranscript = null;
     _client = socket;
     _isConnected = true;
     _authed = false;
@@ -263,7 +265,8 @@ class SocketManager {
       }
     } else {
       if (_localKeyPair != null) {
-        _startClientAuth();
+        // connect() owns this attempt's timeout, scoped to this socket.
+        _authCompleter = Completer<void>();
       } else {
         if (_identityRequired) {
           _logger.e('Paired connection is missing authentication identity.');
@@ -318,6 +321,7 @@ class SocketManager {
 
   void _handleClosed() {
     if (!_isConnected && _client == null) return;
+    _finishPendingHandshake();
     _isConnected = false;
     _authed = false;
     _stopHeartbeat();
@@ -540,6 +544,7 @@ class SocketManager {
     final localPublicKey = localKey == null
         ? ''
         : base64Encode((await localKey.extractPublicKey()).bytes);
+    if (!identical(socket, _client)) return;
     _localPublicKeyBase64 = localPublicKey;
     _logger.i('Server sending auth challenge.');
     sendMessage(MessageTypes.authChallenge, {
@@ -571,21 +576,15 @@ class SocketManager {
   }
 
   /// Client side: wait for the server's challenge, sign it, and respond.
-  void _startClientAuth() {
-    _authCompleter = Completer<void>();
-    // Start heartbeat only after auth completes (in _onAuthSuccess).
-    // Timeout: if server never challenges us, drop the connection.
-    Future.delayed(SecurityConstants.authenticationTimeout, () {
-      if (_authCompleter != null && !_authCompleter!.isCompleted) {
-        _logger.w('Auth timeout (no challenge from server).');
-        _authCompleter!.completeError('timeout');
-        _handleClosed();
-      }
-    });
+  void _finishPendingHandshake() {
+    final pending = _authCompleter;
+    _authCompleter = null;
+    if (pending != null && !pending.isCompleted) pending.complete();
   }
 
   /// Client side: received a challenge from the server, sign it.
   void _handleAuthChallenge(MirrorMessage message) async {
+    final socket = _client;
     final key = _key;
     final localKeyPair = _localKeyPair;
     if (key == null || localKeyPair == null) {
@@ -595,6 +594,7 @@ class SocketManager {
     }
 
     final decrypted = await CryptoManager.decrypt(key, message.payload);
+    if (!identical(socket, _client)) return;
     if (decrypted == null) {
       _logger.e('Could not decrypt auth challenge.');
       _handleClosed();
@@ -619,6 +619,7 @@ class SocketManager {
     final transcript = _authTranscript(payload);
     _clientAuthTranscript = transcript;
     final signature = await CryptoManager.sign(localKeyPair, transcript);
+    if (!identical(socket, _client)) return;
     _logger.i('Client sending auth response (signed nonce).');
     await sendMessage(MessageTypes.authResponse, {
       'nonce': nonce,
@@ -630,6 +631,7 @@ class SocketManager {
 
   /// Server side: received the client's signed nonce, verify it.
   void _handleAuthResponse(MirrorMessage message) async {
+    final socket = _client;
     final key = _key;
     final peerPubKey = _peerPublicKeyBase64;
     if (key == null || peerPubKey == null) {
@@ -639,6 +641,7 @@ class SocketManager {
     }
 
     final decrypted = await CryptoManager.decrypt(key, message.payload);
+    if (!identical(socket, _client)) return;
     if (decrypted == null) {
       _logger.e('Could not decrypt auth response.');
       _onAuthFail();
@@ -671,6 +674,7 @@ class SocketManager {
           publicKeyBase64: peerPubKey,
         );
 
+    if (!identical(socket, _client)) return;
     if (ok) {
       _logger.i(
         'Client authenticated successfully. Sent authOk, awaiting ack.',
@@ -681,6 +685,7 @@ class SocketManager {
         return;
       }
       final serverSignature = await CryptoManager.sign(localKey, transcript);
+      if (!identical(socket, _client)) return;
       await sendMessage(MessageTypes.authOk, {
         'transcript': transcript,
         'signature': serverSignature,
@@ -695,7 +700,7 @@ class SocketManager {
     } else {
       _logger.w('Client authentication failed (invalid signature).');
       await sendMessage(MessageTypes.authFail, {});
-      _onAuthFail();
+      if (identical(socket, _client)) _onAuthFail();
     }
   }
 
@@ -713,6 +718,7 @@ class SocketManager {
   /// server knows we actually received this before either side considers
   /// the connection established (see _handleAuthResponse above).
   void _onClientAuthOk(MirrorMessage message) async {
+    final socket = _client;
     final key = _key;
     final peerKey = _peerPublicKeyBase64;
     if (key == null || peerKey == null || _clientAuthTranscript == null) {
@@ -720,6 +726,7 @@ class SocketManager {
       return;
     }
     final decrypted = await CryptoManager.decrypt(key, message.payload);
+    if (!identical(socket, _client)) return;
     if (decrypted == null) {
       _onAuthFail();
       return;
@@ -732,12 +739,18 @@ class SocketManager {
           message: _clientAuthTranscript!,
           publicKeyBase64: peerKey,
         );
+    if (!identical(socket, _client)) return;
     if (!valid) {
       _onAuthFail();
       return;
     }
-    await sendMessage(MessageTypes.authAck, {});
-    _onAuthSuccess();
+    final sent = await sendMessage(MessageTypes.authAck, {});
+    if (!identical(socket, _client)) return;
+    if (sent) {
+      _onAuthSuccess();
+    } else {
+      _onAuthFail();
+    }
   }
 
   void _onAuthSuccess() {
@@ -762,6 +775,7 @@ class SocketManager {
 
   Future<void> disconnect() async {
     _connectGeneration++;
+    _finishPendingHandshake();
     _disposed = true;
     _authed = false;
     _pairingMode = false;
@@ -793,6 +807,7 @@ class SocketManager {
   /// Closes only the active client connection; keeps the server listening.
   Future<void> disconnectClient() async {
     _connectGeneration++;
+    _finishPendingHandshake();
     _authed = false;
     _stopHeartbeat();
     _stopServerAuthTimer();

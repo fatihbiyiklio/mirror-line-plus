@@ -12,6 +12,45 @@ import 'package:mirrorline/core/security/crypto_manager.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
+  test(
+    'an abandoned Wi-Fi handshake releases the next hotspot attempt',
+    () async {
+      final server = await ServerSocket.bind(InternetAddress.loopbackIPv4, 0);
+      final accepted = Completer<Socket>();
+      server.listen(accepted.complete);
+      final client = SocketManager(
+        onMessage: (_) {},
+        onConnected: () => fail('unverified'),
+        onDisconnected: () {},
+      );
+      final signingKey = await Ed25519().newKeyPair();
+      client.setAuthIdentity(
+        peerPublicKeyBase64: base64Encode(
+          (await signingKey.extractPublicKey()).bytes,
+        ),
+        localKeyPair: signingKey,
+      );
+      final result = client.connect(
+        '127.0.0.1',
+        server.port,
+        CryptoManager.generateKey(),
+      );
+      final incoming = await accepted.future;
+      try {
+        await Future<void>.delayed(const Duration(milliseconds: 40));
+        expect(client.isConnected, isTrue);
+        expect(client.isAuthed, isFalse);
+        await client.disconnectClient();
+        expect(await result.timeout(const Duration(seconds: 1)), isFalse);
+        expect(client.isAuthed, isFalse);
+      } finally {
+        incoming.destroy();
+        await client.disconnect();
+        await server.close();
+      }
+    },
+  );
+
   test('server/client encrypted message round trip', () async {
     final key = CryptoManager.generateKey();
     final received = <MirrorMessage>[];
