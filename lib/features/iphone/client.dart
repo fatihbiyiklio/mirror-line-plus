@@ -4,6 +4,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:mirrorline/features/iphone/wire.dart';
 import 'package:mirrorline/features/iphone/history.dart';
 
@@ -60,7 +61,10 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     try {
       if (const bool.fromEnvironment('ML_SIM_CHECK')) {
         await _checkStorage();
-        debugPrint('MirrorLine simulator storage OK');
+        final root = await getApplicationDocumentsDirectory();
+        await File(
+          '${root.path}/ml-sim-check',
+        ).writeAsString('verified', flush: true);
       }
       final saved = await _storage.read(key: _linkKey);
       if (saved != null) {

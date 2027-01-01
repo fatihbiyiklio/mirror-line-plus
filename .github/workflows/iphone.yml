@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   simulator:
-    runs-on: macos-latest
+    runs-on: macos-26
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v6
@@ -34,16 +34,20 @@ jobs:
           set -euo pipefail
           xcrun simctl bootstatus "$device" -b
           xcrun simctl install "$device" build/ios/iphonesimulator/Runner.app
-          xcrun simctl launch --console "$device" io.github.fatihbiyiklio.mirrorline.plus > /tmp/iphone-console.log 2>&1 &
-          for i in {1..35}; do
-            if grep -q 'MirrorLine simulator storage' /tmp/iphone-console.log; then break; fi
+          app=io.github.fatihbiyiklio.mirrorline.plus
+          data="$(xcrun simctl get_app_container "$device" "$app" data)"
+          check="$data/Documents/ml-sim-check"
+          test ! -e "$check"
+          xcrun simctl launch "$device" "$app"
+          for i in {1..60}; do
+            if [[ -f "$check" ]]; then break; fi
             sleep 1
           done
-          sleep 4
+          sleep 5
           xcrun simctl io "$device" screenshot iphone.png
-          xcrun simctl terminate "$device" io.github.fatihbiyiklio.mirrorline.plus
-          grep 'MirrorLine simulator storage' /tmp/iphone-console.log || true
-          grep -q 'MirrorLine simulator storage OK' /tmp/iphone-console.log
+          xcrun simctl terminate "$device" "$app"
+          grep -qx 'verified' "$check"
+          echo "MirrorLine simulator storage OK"
       - uses: actions/upload-artifact@v4
         if: always()
         with:
