@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/sms_message.dart';
 import 'package:mirrorline/core/services/locale_service.dart';
@@ -74,8 +76,12 @@ final smsThreadsPaginatedProvider =
     ) {
       final notifier = SmsThreadPaginated(ref);
       Future.microtask(() => notifier.loadInitial());
-      ref.listen(smsFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(smsFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion(after);
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
       return notifier;
     });
@@ -186,8 +192,12 @@ final smsThreadDetailPaginatedProvider =
     >((ref, address) {
       final notifier = SmsThreadDetailPaginated(ref, address);
       Future.microtask(() => notifier.loadInitial());
-      ref.listen(smsFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(smsFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion(after);
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
       return notifier;
     });
@@ -199,9 +209,28 @@ class SmsThreadDetailPaginated
 
   final Ref ref;
   final String address;
+  int _revision = 0;
+
+  void afterDeletion(List<SmsMessage> remaining) {
+    if (!mounted) return;
+    ++_revision;
+    final all = remaining.where((m) => m.address == address).toList()
+      ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
+    final count = state.items.length < kDefaultPageSize
+        ? kDefaultPageSize
+        : state.items.length;
+    final visible = all.length > count ? all.sublist(all.length - count) : all;
+    state = PaginatedListState<SmsMessage>(
+      items: visible,
+      hasLoadedInitial: true,
+      hasReachedEnd: visible.length == all.length,
+      pageOffset: visible.length,
+    );
+  }
 
   Future<void> loadInitial() async {
-    if (state.isLoading) return;
+    if (!mounted || state.isLoading) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final facade = ref.read(smsFacadeProvider.notifier);
@@ -209,6 +238,7 @@ class SmsThreadDetailPaginated
         address: address,
         limit: kDefaultPageSize,
       );
+      if (!mounted || request != _revision) return;
       state = PaginatedListState<SmsMessage>(
         items: all,
         isLoading: false,
@@ -217,13 +247,15 @@ class SmsThreadDetailPaginated
         pageOffset: all.length,
       );
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
   }
 
   Future<void> loadOlder() async {
-    if (state.isLoading || state.hasReachedEnd) return;
+    if (!mounted || state.isLoading || state.hasReachedEnd) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final facade = ref.read(smsFacadeProvider.notifier);
@@ -232,6 +264,7 @@ class SmsThreadDetailPaginated
         limit: kDefaultPageSize,
         offset: state.pageOffset,
       );
+      if (!mounted || request != _revision) return;
       final merged = [...older, ...state.items];
       state = PaginatedListState<SmsMessage>(
         items: merged,
@@ -241,6 +274,7 @@ class SmsThreadDetailPaginated
         pageOffset: state.pageOffset + older.length,
       );
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
@@ -251,6 +285,7 @@ class SmsThreadDetailPaginated
   /// preserving the oldest-first ascending order.
   Future<void> refresh() async {
     if (!mounted) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final facade = ref.read(smsFacadeProvider.notifier);
@@ -258,7 +293,7 @@ class SmsThreadDetailPaginated
         address: address,
         limit: kDefaultPageSize,
       );
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
       final merged = dedupeById([...fresh, ...state.items], (m) => m.id)
         ..sort((a, b) => a.timestamp.compareTo(b.timestamp));
       state = PaginatedListState<SmsMessage>(
@@ -269,7 +304,7 @@ class SmsThreadDetailPaginated
         pageOffset: state.pageOffset,
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }

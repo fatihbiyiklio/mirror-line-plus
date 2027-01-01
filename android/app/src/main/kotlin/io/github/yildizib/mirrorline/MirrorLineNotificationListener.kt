@@ -1,12 +1,87 @@
 package io.github.yildizib.mirrorline
 
 import android.app.Notification
+import android.app.RemoteInput
+import android.content.Intent
+import android.os.Build
+import android.os.Bundle
+import java.lang.ref.WeakReference
+import java.util.UUID
 import android.content.pm.PackageManager
 import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import android.util.Log
 
 class MirrorLineNotificationListener : NotificationListenerService() {
+    // Listener callbacks and Flutter method calls run on the main thread.
+    // Neither the PendingIntent nor the RemoteInput ever leaves this phone.
+    private data class Target(val key: String, val pkg: String, val token: String,
+                              val fingerprint: String, val action: Notification.Action)
+    private val targets = mutableMapOf<String, Target>()
+
+    companion object {
+        private var listener: WeakReference<MirrorLineNotificationListener>? = null
+        fun reply(pkg: String, token: String, text: String): Boolean =
+            listener?.get()?.dispatchReply(pkg, token, text) ?: false
+    }
+
+    override fun onListenerConnected() {
+        super.onListenerConnected()
+        listener = WeakReference(this)
+    }
+
+    override fun onListenerDisconnected() {
+        if (listener?.get() === this) listener = null
+        targets.clear()
+        lastContentByKey.clear()
+        super.onListenerDisconnected()
+    }
+
+    private fun replyAction(sbn: StatusBarNotification): Notification.Action? {
+        if (sbn.notification.category == Notification.CATEGORY_CALL) return null
+        return sbn.notification.actions?.firstOrNull { action ->
+            val intent = action.actionIntent
+            intent != null && intent.creatorPackage == sbn.packageName &&
+                (Build.VERSION.SDK_INT < 31 || !intent.isImmutable) &&
+                ((Build.VERSION.SDK_INT >= 28 &&
+                    action.semanticAction == Notification.Action.SEMANTIC_ACTION_REPLY) ||
+                    (sbn.notification.category == Notification.CATEGORY_MESSAGE &&
+                     (Build.VERSION.SDK_INT < 28 ||
+                      action.semanticAction == Notification.Action.SEMANTIC_ACTION_NONE))) &&
+                action.remoteInputs?.count { it.allowFreeFormInput } == 1
+        }
+    }
+
+    private fun dispatchReply(pkg: String, token: String, text: String): Boolean {
+        if (text.isBlank() || text.length > 2000) return false
+        val target = targets.values.firstOrNull { it.pkg == pkg && it.token == token } ?: return false
+        return runCatching {
+            val active = getActiveNotifications(arrayOf(target.key))?.singleOrNull() ?: return false
+            if (active.packageName != pkg || active.key != target.key) return false
+            val extras = active.notification.extras
+            val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
+            val body = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString().orEmpty()
+                .ifEmpty { extras.getCharSequence(Notification.EXTRA_TEXT)?.toString().orEmpty() }
+            if ("${title.length}:$title$body" != target.fingerprint) return false
+            val action = replyAction(active) ?: return false
+            if (action.actionIntent != target.action.actionIntent) return false
+            if (Build.VERSION.SDK_INT >= 31 && action.isAuthenticationRequired &&
+                getSystemService(android.app.KeyguardManager::class.java).isDeviceLocked) return false
+            val input = action.remoteInputs.single { it.allowFreeFormInput }
+            val data = Intent()
+            val results = Bundle().apply { putCharSequence(input.resultKey, text) }
+            RemoteInput.addResultsToIntent(arrayOf(input), data, results)
+            targets.remove(target.key)
+            action.actionIntent.send(this, 0, data)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun expire(key: String) {
+        val previous = targets.remove(key) ?: return
+        MirrorLineChannel.channel?.invokeMethod("onNotificationRemoved",
+            mapOf("token" to previous.token))
+    }
 
     // Android reposts the *same* logical notification repeatedly (preview
     // text tweaks, summary + child updates, etc.), each time with a fresh
@@ -37,14 +112,27 @@ class MirrorLineNotificationListener : NotificationListenerService() {
 
         val extras = sbn.notification.extras
 
-        val title = extras.getString(Notification.EXTRA_TITLE, "") ?: ""
+        val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString().orEmpty()
         val text = extras.getCharSequence(Notification.EXTRA_TEXT)?.toString() ?: ""
         val bigText = extras.getCharSequence(Notification.EXTRA_BIG_TEXT)?.toString() ?: ""
         val body = if (bigText.isNotEmpty()) bigText else text
-        if (title.isEmpty() && body.isEmpty()) return
+        if (title.isEmpty() && body.isEmpty()) {
+            expire(sbn.key)
+            lastContentByKey.remove(sbn.key)
+            return
+        }
 
-        val contentFingerprint = "$title|$body"
-        if (lastContentByKey[sbn.key] == contentFingerprint) return
+        val contentFingerprint = "${title.length}:$title$body"
+        val action = replyAction(sbn)
+        val previous = targets[sbn.key]
+        if (lastContentByKey[sbn.key] == contentFingerprint &&
+            previous?.action?.actionIntent == action?.actionIntent) return
+        expire(sbn.key)
+        val token = action?.let {
+            val id = UUID.randomUUID().toString()
+            targets[sbn.key] = Target(sbn.key, packageName, id, contentFingerprint, it)
+            id
+        }
         lastContentByKey[sbn.key] = contentFingerprint
 
         val payload = mapOf(
@@ -53,7 +141,8 @@ class MirrorLineNotificationListener : NotificationListenerService() {
             "title" to title,
             "text" to body,
             "timestamp" to sbn.postTime,
-            "id" to sbn.key
+            "id" to sbn.key,
+            "replyToken" to token
         )
 
         MirrorLineChannel.channel?.invokeMethod("onNotification", payload)
@@ -63,13 +152,8 @@ class MirrorLineNotificationListener : NotificationListenerService() {
         if (sbn == null) return
         val packageName = sbn.packageName ?: "unknown"
         if (packageName == this.packageName) return
-        // Only clear the dedup cache so a future repost of the same key is
-        // treated as fresh. We intentionally do NOT forward this event to
-        // Dart anymore -- Android fires removals for many reasons (user
-        // dismiss, source app auto-cancel, summary regrouping) that have
-        // nothing to do with the user wanting the mirrored record gone.
-        // Keeping the event in the DB matches how Call/SMS are persisted
-        // regardless of the system notification's lifecycle (issue #59).
+        // Revoke only the action. Keep the mirrored history.
+        expire(sbn.key)
         lastContentByKey.remove(sbn.key)
     }
 }

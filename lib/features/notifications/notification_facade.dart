@@ -1,3 +1,6 @@
+import 'dart:convert';
+
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:mirrorline/core/data/daos/notification_event_dao.dart';
@@ -5,6 +8,7 @@ import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/network/message_protocol.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
 import 'package:mirrorline/core/services/watched_apps_service.dart';
+import 'package:mirrorline/core/telephony/telephony_channel.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
 import 'package:uuid/uuid.dart';
 
@@ -16,6 +20,7 @@ final notificationFacadeProvider =
         logger: Logger(),
         sendOrQueue: connectionFacade.sendOrQueue,
         notify: connectionFacade.notify,
+        isSource: () => connectionFacade.isSource,
       );
     });
 
@@ -31,14 +36,57 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
   final Logger _logger;
   final SendOrQueue _sendOrQueue;
   final ShowNotification _notify;
+  final bool Function()? isSource;
+  late Future<void> _pending;
+
+  // Process a catch-up batch in wire order, including deletes after inserts.
+  Future<void> _ordered(Future<void> Function() action) {
+    final next = _pending.then((_) => action());
+    _pending = next.catchError((Object e) {
+      _logger.w('Notification update failed (${e.runtimeType})');
+    });
+    return next;
+  }
+
+  final _replyTokens = <String, String>{};
+
+  String? tokenFor(String id) => _replyTokens[id];
+
+  void revoke(String token) {
+    final before = _replyTokens.length;
+    _replyTokens.removeWhere((_, value) => token == value);
+    if (before != _replyTokens.length) state = [...state];
+  }
+
+  Future<bool> replyToActive(
+    String token,
+    Object? packageName,
+    Object? text,
+  ) async {
+    final watched = _ref.read(watchedAppsProvider.notifier);
+    await watched.initialized;
+    if (packageName is! String ||
+        text is! String ||
+        text.trim().isEmpty ||
+        text.length > 2000 ||
+        !watched.isWatched(packageName)) {
+      return false;
+    }
+    return TelephonyChannel.invokeAction('replyToNotification', {
+      'packageName': packageName,
+      'token': token,
+      'text': text,
+    });
+  }
 
   NotificationFacade({
     required this._ref,
     required this._logger,
     required this._sendOrQueue,
     required this._notify,
+    this.isSource,
   }) : super([]) {
-    load();
+    _pending = load();
   }
 
   // -----------------------------------------------------------------------
@@ -96,18 +144,66 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
     }
   }
 
-  /// Permanently deletes every event in [ids] (used by multi-select clear).
-  Future<void> removeMany(Iterable<String> ids) async {
-    final idSet = ids.toSet();
-    for (final id in idSet) {
-      await _dao.delete(id);
-    }
-    state = state.where((e) => !idSet.contains(e.id)).toList();
+  // Pre-0.9.1 handsets generated an unrelated local UUID per copy.
+  // Match those only by the exact mirrored fields, never by app or native key alone.
+  static String _legacy(NotificationEvent event) => base64Url.encode(
+    sha256
+        .convert(
+          utf8.encode(
+            jsonEncode([
+              event.packageName,
+              event.nativeId,
+              event.timestamp.millisecondsSinceEpoch,
+              event.title,
+              event.text,
+            ]),
+          ),
+        )
+        .bytes,
+  );
+
+  Future<void> removeMany(Iterable<String> ids) {
+    final snapshot = ids.toSet();
+    return _ordered(() async {
+      final source = isSource?.call() ?? false;
+      final events = state.where((e) => snapshot.contains(e.id)).toList();
+      await _deleteLocal(snapshot, cancel: !source);
+      if (!source) return;
+      for (var i = 0; i < events.length; i += 100) {
+        final batch = events.skip(i).take(100);
+        await _sendOrQueue(MessageTypes.notificationDelete, {
+          'ids': batch.map((e) => e.id).toList(),
+          'legacy': batch.map(_legacy).toList(),
+        });
+      }
+    });
   }
 
-  /// Permanently deletes all notifications (used by "clear all" / device reset).
+  Future<void> _deleteLocal(Set<String> ids, {required bool cancel}) async {
+    if (ids.isEmpty) return;
+    final latest = <String, String>{};
+    if (cancel) {
+      for (final e in state) {
+        latest.putIfAbsent(e.nativeId, () => e.id);
+      }
+    }
+    await _dao.deleteMany(ids);
+    _replyTokens.removeWhere((key, _) => ids.contains(key));
+    state = state.where((e) => !ids.contains(e.id)).toList();
+    for (final entry in latest.entries) {
+      if (!ids.contains(entry.value)) continue;
+      try {
+        await NotificationService.cancel(entry.key.hashCode & 0x7fffffff);
+      } catch (_) {
+        _logger.w('Could not remove local notification banner');
+      }
+    }
+  }
+
+  /// Reset is local to this installation.
   Future<void> removeAll() async {
     await _dao.deleteAll();
+    _replyTokens.clear();
     state = [];
   }
 
@@ -151,7 +247,9 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
     if (packageName == 'io.github.yildizib.mirrorline') return;
     // Read live, not captured at construction -- the watched set can
     // change any time via the Watched Apps screen.
-    if (!_ref.read(watchedAppsProvider.notifier).isWatched(packageName)) {
+    final watched = _ref.read(watchedAppsProvider.notifier);
+    await watched.initialized;
+    if (!watched.isWatched(packageName)) {
       return;
     }
 
@@ -177,6 +275,8 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
     );
     await add(event);
     await _sendOrQueue(MessageTypes.notificationMirrored, {
+      'id': id,
+      if (data['replyToken'] is String) 'replyToken': data['replyToken'],
       'nativeId': nativeId,
       'packageName': packageName,
       'appName': appName,
@@ -187,13 +287,10 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
   }
 
   Future<void> handleNativeRemoval(Map<dynamic, dynamic> data) async {
-    // Intentionally a no-op. Android fires onNotificationRemoved for many
-    // reasons (dismiss, auto-cancel on open, summary regrouping) that don't
-    // mean the user wants the mirrored record gone. We keep events in the
-    // DB, matching how Call/SMS are persisted regardless of the source
-    // notification's lifecycle. The native listener no longer forwards
-    // removals here either (issue #59); this is kept as a safety net.
-    _logger.i('NotificationFacade: native removal ignored (event kept)');
+    final token = data['token'];
+    if (token is String) {
+      await _ref.read(connectionFacadeProvider.notifier).expireReply(token);
+    }
   }
 
   // -----------------------------------------------------------------------
@@ -205,16 +302,40 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
     Map<String, dynamic> payload,
     MirrorMessage message,
     DateTime now,
-  ) async {
+  ) => _ordered(() async {
+    if (isSource?.call() == true) return;
     switch (type) {
+      case MessageTypes.notificationDelete:
+        final ids = payload['ids'];
+        if (ids is! List || ids.isEmpty || ids.length > 100) return;
+        final shared = ids
+            .whereType<String>()
+            .map((id) => 'source:$id')
+            .toSet();
+        final previous = payload['legacy'];
+        final legacy = previous is List && previous.length == ids.length
+            ? previous.whereType<String>().toSet()
+            : <String>{};
+        await _deleteLocal({
+          for (final e in state)
+            if (shared.contains(e.id) ||
+                (!e.id.startsWith('source:') &&
+                    legacy.isNotEmpty &&
+                    legacy.contains(_legacy(e))))
+              e.id,
+        }, cancel: true);
+        break;
       case MessageTypes.notificationMirrored:
+        final sourceId = payload['id'];
         final packageName = payload['packageName'] as String? ?? 'unknown';
         final appName = payload['appName'] as String? ?? packageName;
         final title = payload['title'] as String? ?? '';
         final text = payload['text'] as String? ?? '';
         final nativeId = payload['nativeId'] as String? ?? message.id;
         final event = NotificationEvent(
-          id: const Uuid().v4(),
+          id: sourceId is String && sourceId.isNotEmpty
+              ? 'source:$sourceId'
+              : const Uuid().v4(),
           nativeId: nativeId,
           packageName: packageName,
           appName: appName,
@@ -226,6 +347,8 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
           ),
           createdAt: now,
         );
+        final token = payload['replyToken'];
+        if (token is String && token.isNotEmpty) _replyTokens[event.id] = token;
         await add(event);
         await _notify(
           id: nativeId.hashCode & 0x7fffffff,
@@ -239,14 +362,12 @@ class NotificationFacade extends StateNotifier<List<NotificationEvent>> {
         break;
 
       case MessageTypes.notificationRemoved:
-        // No-op: keep events in the DB. Older source devices may still
-        // send this message; we intentionally ignore it so notifications
-        // persist on the Main device too (issue #59).
-        _logger.i('NotificationFacade: peer removal ignored (event kept)');
+        final expired = payload['token'];
+        if (expired is String) revoke(expired);
         break;
 
       default:
         _logger.i('NotificationFacade: unhandled message type $type');
     }
-  }
+  });
 }

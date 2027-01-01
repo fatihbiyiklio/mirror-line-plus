@@ -7,6 +7,7 @@ import 'package:mirrorline/core/services/locale_service.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
+import 'package:mirrorline/features/connection/history_clear.dart';
 import 'package:uuid/uuid.dart';
 
 final smsFacadeProvider = StateNotifierProvider<SmsFacade, List<SmsMessage>>((
@@ -32,6 +33,7 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
   final bool Function() _isSource;
   final SendOrQueue _sendOrQueue;
   final ShowNotification _notify;
+  late final HistoryClear _history;
 
   SmsFacade({
     required this._ref,
@@ -40,8 +42,22 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
     required this._sendOrQueue,
     required this._notify,
   }) : super([]) {
-    load();
+    _history = HistoryClear(
+      MessageTypes.smsDelete,
+      _isSource,
+      _sendOrQueue,
+      removeMany,
+      load(),
+    );
   }
+
+  Set<String> get clearableIds => {
+    for (final entry in state)
+      if (entry.status != 'pending') entry.id,
+  };
+
+  Future<void> clearHistory(Set<String> snapshot) =>
+      _history.clear(snapshot.intersection(clearableIds));
 
   // -----------------------------------------------------------------------
   // State (formerly SmsListNotifier)
@@ -150,9 +166,7 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
   /// Permanently deletes every message in [ids] (used by multi-select clear).
   Future<void> removeMany(Iterable<String> ids) async {
     final idSet = ids.toSet();
-    for (final id in idSet) {
-      await _dao.delete(id);
-    }
+    await _dao.deleteMany(idSet);
     state = state.where((m) => !idSet.contains(m.id)).toList();
   }
 
@@ -164,10 +178,7 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
         .map((m) => m.id)
         .toSet();
     if (toRemove.isEmpty) return;
-    for (final id in toRemove) {
-      await _dao.delete(id);
-    }
-    state = state.where((m) => !toRemove.contains(m.id)).toList();
+    await removeMany(toRemove);
   }
 
   /// Permanently deletes all messages (used by "clear all" / device reset).
@@ -221,6 +232,17 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
     Map<String, dynamic> payload,
     MirrorMessage message,
     DateTime now,
+  ) => _history.receive(
+    type,
+    payload,
+    () => _applyIncoming(type, payload, message, now),
+  );
+
+  Future<void> _applyIncoming(
+    String type,
+    Map<String, dynamic> payload,
+    MirrorMessage message,
+    DateTime now,
   ) async {
     switch (type) {
       case MessageTypes.smsIncoming:
@@ -255,33 +277,33 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
         );
         break;
 
-      case MessageTypes.smsOutgoing:
-        if (_isSource()) {
-          final address = payload['address'] as String? ?? '';
-          final body = payload['body'] as String? ?? '';
-          final id = payload['id'] as String? ?? message.id;
-          var status = 'sent';
-          try {
-            await TelephonyChannel.sendSms(address, body);
-          } catch (e) {
-            _logger.e('SMS send failed: $e');
-            status = 'failed';
-          }
+      case MessageTypes.smsCopy:
+        if (!_isSource()) {
           await add(
             SmsMessage(
-              id: id,
-              threadId: payload['thread_id'] as String? ?? '',
-              address: address,
-              contactName: payload['contact_name'] as String? ?? '',
-              body: body,
+              id: payload['id'] as String,
+              threadId: payload['address'] as String,
+              address: payload['address'] as String,
+              body: payload['body'] as String,
               encrypted: message.payload,
               direction: 'outgoing',
-              status: status,
+              status: payload['status'] as String,
               timestamp: DateTime.fromMillisecondsSinceEpoch(
-                payload['timestamp'] as int? ?? now.millisecondsSinceEpoch,
+                payload['timestamp'] as int,
               ),
               createdAt: now,
             ),
+          );
+        }
+        break;
+      case MessageTypes.smsOutgoing:
+        if (_isSource()) {
+          final id = payload['id'] as String? ?? message.id;
+          final status = await transmit(
+            id,
+            payload,
+            now,
+            encrypted: message.payload,
           );
           // Queued (not fire-and-forget): if the connection drops between
           // sending the SMS and acking it, a direct socket write would be
@@ -312,6 +334,41 @@ class SmsFacade extends StateNotifier<List<SmsMessage>> {
   // -----------------------------------------------------------------------
   // Outgoing (with offline queue, via the injected sendOrQueue)
   // -----------------------------------------------------------------------
+
+  Future<String> transmit(
+    String id,
+    Map<String, dynamic> payload,
+    DateTime now, {
+    String encrypted = '',
+  }) async {
+    if (!_isSource()) return 'failed';
+    final address = payload['address'] as String? ?? '';
+    final body = payload['body'] as String? ?? '';
+    var status = 'sent';
+    try {
+      await TelephonyChannel.sendSms(address, body);
+    } catch (e) {
+      _logger.w('SMS send failed');
+      status = 'failed';
+    }
+    await add(
+      SmsMessage(
+        id: id,
+        threadId: payload['thread_id'] as String? ?? address,
+        address: address,
+        contactName: payload['contact_name'] as String? ?? '',
+        body: body,
+        encrypted: encrypted,
+        direction: 'outgoing',
+        status: status,
+        timestamp: DateTime.fromMillisecondsSinceEpoch(
+          payload['timestamp'] as int? ?? now.millisecondsSinceEpoch,
+        ),
+        createdAt: now,
+      ),
+    );
+    return status;
+  }
 
   Future<bool> sendSmsNotification(String address, String body, {String? id}) {
     final smsId = id ?? const Uuid().v4();

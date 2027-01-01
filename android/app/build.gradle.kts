@@ -16,8 +16,8 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
-        applicationId = "io.github.yildizib.mirrorline"
+        // Keep the package ID of existing Plus installations.
+        applicationId = "io.github.yildizib.mirrorline.qrtest"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
@@ -28,14 +28,16 @@ android {
 
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
+            // Local test builds only. Distribution builds should supply their own signing configuration.
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signingConfigs.getByName("debug")
         }
     }
 }
 
 dependencies {
+    implementation(fileTree("libs") { include("shizuku-*.jar") })
+    implementation(files("libs/bcprov-jdk18on-1.84.jar"))
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 }
 

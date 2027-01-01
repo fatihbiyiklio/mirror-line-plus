@@ -10,6 +10,9 @@ import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/data/models/sms_message.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
 import 'package:mirrorline/features/calls/call_facade.dart';
+import 'package:mirrorline/features/calls/call_group_provider.dart';
+import 'package:mirrorline/features/notifications/notification_group_provider.dart';
+import 'package:mirrorline/features/sms/sms_thread_provider.dart';
 import 'package:mirrorline/features/home/home_feed_provider.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
 import 'package:mirrorline/features/sms/sms_facade.dart';
@@ -137,6 +140,84 @@ void main() {
     encrypted: '',
     timestamp: ts,
     createdAt: ts,
+  );
+
+  test(
+    'deleting each kind clears the list, SMS detail and feed across reloads',
+    () async {
+      final c = buildContainer();
+      final calls = c.read(callFacadeProvider.notifier);
+      final sms = c.read(smsFacadeProvider.notifier);
+      final notes = c.read(notificationFacadeProvider.notifier);
+      await Future.wait([calls.load(), sms.load(), notes.load()]);
+      final now = DateTime.now();
+      await calls.add(makeCall('c1', now));
+      await calls.add(makeCall('c2', now.subtract(const Duration(seconds: 3))));
+      await sms.add(makeSms('s1', now));
+      await sms.add(makeSms('s2', now.subtract(const Duration(days: 12))));
+      await notes.add(makeNotif('n1', now));
+      final detail = smsThreadDetailPaginatedProvider('+222');
+      final list = c.read(callGroupsPaginatedProvider.notifier);
+      final conversations = c.read(smsThreadsPaginatedProvider.notifier);
+      final messages = c.read(detail.notifier);
+      final apps = c.read(notificationGroupsPaginatedProvider.notifier);
+      final feed = c.read(homeFeedPaginatedProvider.notifier);
+      await Future.wait([
+        list.loadInitial(),
+        conversations.loadInitial(),
+        messages.loadInitial(),
+        apps.loadInitial(),
+        feed.loadInitial(),
+      ]);
+      expect(c.read(callGroupsPaginatedProvider).items.single.count, 2);
+      expect(c.read(detail).items.length, 2);
+      expect(c.read(notificationGroupsPaginatedProvider).items.length, 1);
+      expect(c.read(homeFeedPaginatedProvider).items.length, 4);
+      final pending = Future.wait([
+        list.refresh(),
+        messages.refresh(),
+        feed.refresh(),
+      ]);
+      await calls.removeMany(['c1']);
+      await pending;
+      expect(
+        c.read(callGroupsPaginatedProvider).items.single.calls.single.id,
+        'c2',
+      );
+      expect(
+        c.read(homeFeedPaginatedProvider).items.map((i) => i.id),
+        isNot(contains('c1')),
+      );
+      await sms.removeMany(['s1', 's2']);
+      expect(c.read(smsThreadsPaginatedProvider).items, isEmpty);
+      expect(c.read(detail).items, isEmpty);
+      await notes.removeMany(['n1']);
+      expect(c.read(notificationGroupsPaginatedProvider).items, isEmpty);
+      expect(c.read(homeFeedPaginatedProvider).items.single.id, 'c2');
+      await calls.removeMany(['c2']);
+      expect(c.read(callGroupsPaginatedProvider).items, isEmpty);
+      expect(c.read(homeFeedPaginatedProvider).items, isEmpty);
+      await Future.wait([calls.load(), sms.load(), notes.load()]);
+      await Future.wait([
+        list.refresh(),
+        conversations.refresh(),
+        messages.refresh(),
+        apps.refresh(),
+        feed.refresh(),
+      ]);
+      expect(c.read(callGroupsPaginatedProvider).items, isEmpty);
+      expect(c.read(smsThreadsPaginatedProvider).items, isEmpty);
+      expect(c.read(detail).items, isEmpty);
+      expect(c.read(notificationGroupsPaginatedProvider).items, isEmpty);
+      expect(c.read(homeFeedPaginatedProvider).items, isEmpty);
+      await sms.add(makeSms('new', now));
+      await conversations.refresh();
+      expect(
+        c.read(smsThreadsPaginatedProvider).items.single.messages.single.id,
+        'new',
+      );
+      expect(c.read(homeFeedPaginatedProvider).items.single.id, 'new');
+    },
   );
 
   test('loadInitial merges 3 sources by timestamp DESC', () async {

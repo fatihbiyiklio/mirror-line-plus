@@ -1,10 +1,12 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:logger/logger.dart';
+import 'package:mirrorline/features/setup/setup_controller.dart';
+import 'package:mirrorline/features/setup/setup_screen.dart';
+import 'package:mirrorline/features/pairing/peer_facade.dart';
+import 'package:mirrorline/features/pairing/role_selection_screen.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
-import 'package:mirrorline/core/services/permission_service.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/calls/calls_screen.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
@@ -38,16 +40,25 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   @override
   void initState() {
     super.initState();
-    // Requested here (after the home page's first frame), not at app
-    // launch, so the splash screen and home UI are visible before any
-    // system permission dialog appears.
     WidgetsBinding.instance.addPostFrameCallback((_) async {
-      try {
-        await PermissionService.requestNotifications();
-      } catch (e) {
-        Logger().e('Notification permission request failed: $e');
+      if (!mounted) return;
+      if (NotificationRouter.instance.requests.value != null) {
+        _consumePendingNavRequest();
+        return;
       }
-      _consumePendingNavRequest();
+      await ref.read(peerFacadeProvider.notifier).initialized;
+      if (!mounted) return;
+      final role = ref.read(peerFacadeProvider)?.role;
+      if (role != null && !await SetupController(role).shouldShow()) return;
+      if (!mounted || ModalRoute.of(context)?.isCurrent != true) return;
+      Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => role == null
+              ? const RoleSelectionScreen()
+              : SetupScreen(role: role),
+        ),
+      );
     });
     // A notification tap may arrive at any time, not just during the first
     // frame -- listen for the lifetime of this screen.

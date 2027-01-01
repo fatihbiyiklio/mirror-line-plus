@@ -63,7 +63,11 @@ class MirrorMessage {
 }
 
 abstract class MessageTypes {
+  static const liveRequest = 'live_request';
+  static const liveResult = 'live_result';
   static const String callIncoming = 'call_incoming';
+  static const String callDelete = 'call_delete';
+  static const String smsDelete = 'sms_delete';
   static const String callRejected = 'call_rejected';
   // Source -> Main: the call's live state changed (answered/missed/ended)
   // so Main can stop offering to reject a call that's no longer ringing.
@@ -75,6 +79,7 @@ abstract class MessageTypes {
   static const String smsIncoming = 'sms_incoming';
   static const String smsOutgoing = 'sms_outgoing';
   static const String smsStatus = 'sms_status';
+  static const String smsCopy = 'sms_copy';
   static const String ack = 'ack';
   static const String ping = 'ping';
   static const String pong = 'pong';
@@ -83,6 +88,7 @@ abstract class MessageTypes {
   // the source device -- clear the mirrored copy. Payload: {packageName,
   // nativeId}.
   static const String notificationRemoved = 'notification_removed';
+  static const String notificationDelete = 'notification_delete';
 
   // ---- Pairing handshake ----------------------------------------------
   // Scanner -> Scanned:  "Ben {deviceName} ({myId}) seninle eşleşmek istiyorum"

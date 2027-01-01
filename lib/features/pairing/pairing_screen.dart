@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/peer.dart';
@@ -7,7 +7,6 @@ import 'package:mirrorline/features/connection/connection_facade.dart';
 import 'package:mirrorline/features/connection/connection_status_provider.dart';
 import 'package:mirrorline/features/pairing/pairing_controller.dart';
 import 'package:mirrorline/features/pairing/pairing_facade.dart';
-import 'package:mirrorline/features/pairing/local_pairing_identity.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/pairing/role_selection_screen.dart';
 import 'package:mirrorline/features/pairing/widgets/qr_display.dart';
@@ -20,21 +19,74 @@ class PairingScreen extends ConsumerStatefulWidget {
   ConsumerState<PairingScreen> createState() => _PairingScreenState();
 }
 
-class _PairingScreenState extends ConsumerState<PairingScreen> {
+class _PairingScreenState extends ConsumerState<PairingScreen>
+    with WidgetsBindingObserver {
   bool _isScanning = false;
   bool _isProcessing = false;
-  Peer? _cachedPeerForQr;
+  bool? _networkAllowed;
+  bool _checkingNetwork = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) async {
-      // The QR encodes this device's current IP. Refresh it into the
-      // connection status (never into the peer record -- after pairing that
-      // row belongs to the *other* device, and overwriting it with our own
-      // address is what made Settings show the same IP for both devices).
-      ref.read(connectionFacadeProvider.notifier).updateLocalIp();
+    WidgetsBinding.instance.addObserver(this);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _prepareNetwork(request: true);
     });
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed && !_isProcessing) {
+      _prepareNetwork(request: false);
+    }
+  }
+
+  Future<void> _prepareNetwork({required bool request}) async {
+    if (_checkingNetwork) return;
+    setState(() => _checkingNetwork = true);
+    try {
+      final allowed = await ref
+          .read(pairingControllerProvider)
+          .prepareNetwork(request: request);
+      if (mounted) setState(() => _networkAllowed = allowed);
+    } finally {
+      if (mounted) setState(() => _checkingNetwork = false);
+    }
+  }
+
+  Widget _networkNotice(String message, {bool settings = false}) {
+    final l = AppLocalizations.of(context);
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        child: Column(
+          children: [
+            Text(message, textAlign: TextAlign.center),
+            const SizedBox(height: AppSpacing.md),
+            FilledButton(
+              onPressed: _checkingNetwork
+                  ? null
+                  : () => _prepareNetwork(request: true),
+              child: Text(l.pairingRetry),
+            ),
+            if (settings)
+              TextButton(
+                onPressed: () => ref
+                    .read(pairingControllerProvider)
+                    .openPermissionSettings(),
+                child: Text(l.navSettings),
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -42,22 +94,21 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     final peer = ref.watch(peerFacadeProvider);
     final pairingState = ref.watch(pairingFacadeProvider);
     final status = ref.watch(connectionStatusProvider);
-    final localIdentity = ref
-        .watch(localPairingIdentityProvider(status.localIp ?? 'unknown'))
-        .valueOrNull;
     final l = AppLocalizations.of(context);
-
-    // Re-sync on any identity-relevant change so the QR always reflects the
-    // current peer record.
-    if (peer != null && _cachedPeerForQr?.id != peer.id) {
-      _cachedPeerForQr = peer;
+    if (_networkAllowed != true) {
+      return Scaffold(
+        appBar: AppBar(title: Text(l.pairingTitle)),
+        body: _networkAllowed == null
+            ? const Center(child: CircularProgressIndicator())
+            : _networkNotice(l.pairingLanPermission, settings: true),
+      );
     }
 
     // Listen for incoming pairing request on the scanned device.
     if (pairingState.isShowingRequest && !_isProcessing) {
       _isProcessing = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        _showIncomingRequestDialog(pairingState);
+        if (mounted) _showIncomingRequestDialog(pairingState);
       });
     }
 
@@ -81,7 +132,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
         ),
         body: TabBarView(
           children: [
-            _buildShowQrTab(_cachedPeerForQr, localIdentity, pairingState),
+            _buildShowQrTab(peer, status, pairingState),
             _buildScanTab(pairingState),
           ],
         ),
@@ -91,7 +142,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
 
   Widget _buildShowQrTab(
     Peer? peer,
-    LocalPairingIdentity? localIdentity,
+    ConnectionStatus status,
     PairingState pairingState,
   ) {
     final theme = Theme.of(context);
@@ -124,9 +175,19 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
       );
     }
 
-    if (localIdentity == null) {
+    final ip = status.localIp;
+    if (ip == null || ip.isEmpty || ip == 'unknown') {
+      return _networkNotice(l.pairingLanUnavailable);
+    }
+    if (!status.serverRunning || status.serverPort != peer.port) {
+      return _networkNotice(l.pairingListenerUnavailable);
+    }
+    final identity = ref.watch(localPairingIdentityProvider(ip));
+    if (identity.isLoading) {
       return const Center(child: CircularProgressIndicator());
     }
+    final localIdentity = identity.valueOrNull;
+    if (localIdentity == null) return _networkNotice(l.pairingErrorHandshake);
 
     // QR format: id|ip|port|key|deviceName|role|publicKey
     // publicKey here is THIS device's Ed25519 public key (from KeyStore),
@@ -276,7 +337,13 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
               ),
             const SizedBox(height: 24),
             FilledButton.tonal(
-              onPressed: () => ref.read(pairingFacadeProvider.notifier).reset(),
+              onPressed: () {
+                ref.read(pairingFacadeProvider.notifier).reset();
+                setState(() {
+                  _isScanning = false;
+                  _isProcessing = false;
+                });
+              },
               child: Text(l.pairingCancel),
             ),
           ],
@@ -309,7 +376,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
             FilledButton(
               onPressed: () {
                 ref.read(pairingFacadeProvider.notifier).reset();
-                setState(() {});
+                _prepareNetwork(request: true);
               },
               child: Text(l.pairingRetry),
             ),
@@ -437,7 +504,8 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
                 .acceptPairingRequest();
             final latest = ref.read(pairingFacadeProvider);
             final errorCode = latest.errorCode;
-            final succeeded = hadSocket && errorCode == null;
+            final succeeded =
+                hadSocket && latest.isComplete && errorCode == null;
             if (mounted) {
               setState(() => _isProcessing = false);
               ScaffoldMessenger.of(context).showSnackBar(
@@ -575,6 +643,12 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
     );
 
     if (confirmed != true || !mounted) {
+      if (mounted) {
+        setState(() {
+          _isScanning = false;
+          _isProcessing = false;
+        });
+      }
       return;
     }
 
@@ -596,7 +670,7 @@ class _PairingScreenState extends ConsumerState<PairingScreen> {
 
     if (!mounted) return;
     final pairingState = ref.read(pairingFacadeProvider);
-    if (pairingState.errorCode == null) {
+    if (pairingState.isComplete && pairingState.errorCode == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text(l.pairingPairedWith(scannedName)),

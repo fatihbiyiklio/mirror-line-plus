@@ -11,6 +11,7 @@ import 'package:mirrorline/core/network/socket_manager.dart';
 import 'package:mirrorline/core/security/crypto_manager.dart';
 import 'package:mirrorline/core/security/key_store.dart';
 import 'package:mirrorline/core/security/security_constants.dart';
+import 'package:mirrorline/core/services/permission_service.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/pairing/pairing_runtime_state.dart';
 import 'package:mirrorline/features/pairing/pairing_identity_guard.dart';
@@ -220,6 +221,12 @@ class PairingFacade extends StateNotifier<PairingState> {
 
   /// Pending scanner info (for UI to pass to acceptRequest).
   Map<String, dynamic>? get pendingScannerInfo => _pendingScannerInfo;
+
+  Future<bool> localNetworkAccess({required bool request}) =>
+      PermissionService.localNetworkAccess(request: request);
+
+  Future<bool> openPermissionSettings() =>
+      PermissionService.openAppInfoSettings();
 
   // --------------------------------------------------------------------
   // Scanner side

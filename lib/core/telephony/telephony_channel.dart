@@ -36,6 +36,25 @@ class TelephonyChannel {
     }
   }
 
+  static Future<Map<String, bool>> setupStatus(String role) async =>
+      await _channel.invokeMapMethod<String, bool>('setupStatus', {
+        'role': role,
+      }) ??
+      {};
+
+  static Future<bool> invokeAction(
+    String method, [
+    Map<String, String>? data,
+  ]) async {
+    try {
+      return await _channel.invokeMethod<bool>(method, data) ?? false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
+      return false;
+    }
+  }
+
   static Future<void> sendSms(String address, String body) async {
     try {
       await _channel.invokeMethod('sendSms', {
@@ -177,12 +196,29 @@ class TelephonyChannel {
     }
   }
 
+  static Future<Map<String, String>?> getWifiRoute() async {
+    try {
+      return await _channel.invokeMapMethod<String, String>('getWifiRoute');
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
+
+  static Future<Map<String, dynamic>> desktopStatus() async =>
+      await _channel.invokeMapMethod<String, dynamic>('deskStatus') ?? {};
+
   static void setEventHandler(
     void Function(String type, Map<dynamic, dynamic> data) handler,
   ) {
     _channel.setMethodCallHandler((call) async {
       switch (call.method) {
         case 'onCall':
+        case 'onDesktop':
+        case 'onVoiceClosed':
+        case 'onVoiceInvite':
+        case 'onVoiceDecline':
         case 'onSms':
         case 'onNotification':
         case 'onNotificationRemoved':

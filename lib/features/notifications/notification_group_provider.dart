@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
@@ -65,8 +67,12 @@ final notificationGroupsPaginatedProvider =
     >((ref) {
       final notifier = NotificationGroupPaginated(ref);
       Future.microtask(() => notifier.loadInitial());
-      ref.listen(notificationFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(notificationFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion(after);
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
       return notifier;
     });

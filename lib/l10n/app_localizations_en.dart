@@ -1,3 +1,6 @@
+// Flutter 3.50 still generates GlobalMaterialLocalizations for the SDK delegates.
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
@@ -7,6 +10,282 @@ import 'app_localizations.dart';
 /// The translations for English (`en`).
 class AppLocalizationsEn extends AppLocalizations {
   AppLocalizationsEn([String locale = 'en']) : super(locale);
+
+  @override
+  String get historyDeleteError => 'Could not delete these entries. Try again.';
+
+  @override
+  String get sharedTitle => 'Start with shared audio';
+
+  @override
+  String get sharedHint =>
+      'Enable if isolated routing causes loss of audio. This phone’s microphone and earpiece may remain active on subsequent calls. When off, isolated routing is tried first.';
+
+  @override
+  String get setupHeader => 'Permissions and setup guide';
+
+  @override
+  String get setupCheck => 'Check permissions';
+
+  @override
+  String get setupHint =>
+      'Tap a missing permission to request it from Android. The list updates each time you return.';
+
+  @override
+  String get setupGuide => 'Continue to guide';
+
+  @override
+  String get setupFinish => 'Finish';
+
+  @override
+  String get setupOptional => 'Other features';
+
+  @override
+  String get setupAlerts => 'Call and service notifications';
+
+  @override
+  String get setupPhone => 'Phone, call log and answering';
+
+  @override
+  String get setupLan => 'Local network and nearby devices';
+
+  @override
+  String get setupSms => 'Receive, read and send SMS';
+
+  @override
+  String get setupMic => 'Call microphone';
+
+  @override
+  String get setupCamera => 'Camera for scanning QR codes';
+
+  @override
+  String get setupContacts => 'Contacts for caller names';
+
+  @override
+  String get setupListener => 'Access to other apps’ notifications';
+
+  @override
+  String get setupBattery => 'Battery exemption for background operation';
+
+  @override
+  String get setupAlarms => 'Exact alarms for reconnection';
+
+  @override
+  String get setupRing => 'Pop-up notifications for calls';
+
+  @override
+  String get setupInfo => 'Open app info';
+
+  @override
+  String get setupError =>
+      'Couldn\'t complete the action. Check permissions in Android settings.';
+
+  @override
+  String get setupMissing => 'Missing';
+
+  @override
+  String get setupReady => 'Ready';
+
+  @override
+  String get setupRefresh => 'Check again';
+
+  @override
+  String get setupWireless => 'Set up Shizuku without a computer';
+
+  @override
+  String get setupInstalled => 'Shizuku installed';
+
+  @override
+  String get setupRunning => 'Shizuku running';
+
+  @override
+  String get setupGrant => 'Shizuku permission for MirrorLine Plus';
+
+  @override
+  String get setupInstall => 'Download Shizuku';
+
+  @override
+  String get setupOpen => 'Open Shizuku';
+
+  @override
+  String get setupAbout => 'About phone';
+
+  @override
+  String get setupDev => 'Open developer options';
+
+  @override
+  String get setupAuth => 'Request Shizuku access';
+
+  @override
+  String get setupWifiTitle => 'Connect to a trusted Wi-Fi network';
+
+  @override
+  String get setupWifi =>
+      'Install Shizuku on the SIM phone only and allow its notifications. If it is running, skip to authorization.';
+
+  @override
+  String get setupDebugTitle => 'Enable wireless debugging';
+
+  @override
+  String get setupDebug =>
+      'On Samsung, open Settings → About phone → Software information and tap Build number 7 times. Go back to Settings → Developer options and enable Wireless debugging. Enable USB debugging too if Shizuku requests it. No cable is needed.';
+
+  @override
+  String get setupCodeTitle => 'Pair Shizuku with this phone';
+
+  @override
+  String get setupCode =>
+      'In Shizuku select Start via wireless debugging → Pairing. In Android tap the Wireless debugging row, then Pair device with pairing code. Enter the six digits only in the Shizuku notification. This code is separate from phone pairing.';
+
+  @override
+  String get setupStartTitle => 'Start the service and authorize';
+
+  @override
+  String get setupStart =>
+      'Tap Start under wireless debugging in Shizuku. Return here when it is running and authorize MirrorLine Plus. Pairing is usually retained.';
+
+  @override
+  String get setupBoot => 'Shizuku startup setting and system permission';
+
+  @override
+  String get setupBootHint =>
+      'Check Shizuku is running and authorized after boot. If needed, select Start in Shizuku on the same trusted Wi-Fi. Pair again only if Shizuku is missing in Android’s Wireless debugging → Paired devices.';
+
+  @override
+  String get setupBootTitle => 'Reconnect after a reboot';
+
+  @override
+  String get setupBootGuide =>
+      'Use Shizuku 13.6 or later on Android 13 or later. If prompted, allow debugging every time only on your private Wi-Fi. Start Shizuku once via wireless debugging. In Shizuku → Settings → Startup, check Start on boot. Some versions include “root” in its label. After restarting, unlock and connect to the same Wi-Fi network. MirrorLine waits for the service and connects automatically. If the alert remains, tap it and select Start in Shizuku. Automatic startup can re-enable wireless debugging and extend debugging authorizations.';
+
+  @override
+  String get setupSourcePair =>
+      'On the same Wi-Fi network, choose Show QR here and Scan QR on the second phone. Confirm pairing. In Settings → Sounds and phone controls, enable answering with audio. Before leaving home, check that Shizuku is running. Turn on Mobile Hotspot here and connect the other phone to it. No new QR code is needed.';
+
+  @override
+  String get setupHandsetPair =>
+      'Only the SIM phone needs Shizuku. On the same Wi-Fi network, scan the SIM phone’s QR once, confirm pairing and enable answering with audio on the SIM phone. When away from home, connect this phone to the SIM phone’s Mobile Hotspot. You can enable auto reconnect for that network.';
+
+  @override
+  String get setupPaired =>
+      'These phones are already paired. No new QR is needed.';
+
+  @override
+  String get setupControls =>
+      'Tap Answer or Decline on the lock screen. When unlocked Android may show a banner. Once connected you can mute, switch to speaker or end the call.';
+
+  @override
+  String get setupControlsTitle => 'Answer from the lock screen';
+
+  @override
+  String get setupLast => 'Enable call audio transfer';
+
+  @override
+  String get setupExisting =>
+      'In Settings → Sounds and phone controls, check answering with audio is enabled for the paired device. Transfer starts only for SIM calls answered on that device.';
+
+  @override
+  String get setupBack => 'Back to permissions';
+
+  @override
+  String get setupLater => 'Later';
+
+  @override
+  String get setupRemaining =>
+      'Some permissions are missing. Related features may be unavailable until you grant them.';
+
+  @override
+  String get liveTitle => 'Sounds and phone controls';
+
+  @override
+  String get liveCallSound => 'Call ringtone';
+
+  @override
+  String get liveSmsSound => 'SMS sound';
+
+  @override
+  String get liveAppSound => 'App notification sound';
+
+  @override
+  String get liveSoundHint =>
+      'Tap Sound in Android settings. These settings affect only MirrorLine notifications on this phone.';
+
+  @override
+  String get liveAllowAnswer => 'Answer and talk on the paired phone';
+
+  @override
+  String get voicePrepare => 'Set up microphone and notifications';
+
+  @override
+  String get voiceReady =>
+      'Permissions are ready for answering from the lock screen.';
+
+  @override
+  String get liveAllowReply => 'Allow the paired phone to reply';
+
+  @override
+  String get liveReplyInfo =>
+      'Only active notifications that offer direct reply in watched apps.';
+
+  @override
+  String get liveAudioInfo =>
+      'Use the earpiece and microphone on this phone. Use the call screen to mute or switch to speaker.';
+
+  @override
+  String get liveSourceInfo =>
+      'If isolated routing fails, shared two-way audio starts. This phone’s earpiece and microphone may remain active. Muting the other phone does not mute this one. Calls may continue here if transfer stops.';
+
+  @override
+  String get voiceFullScreen => 'Full-screen call permission';
+
+  @override
+  String get voiceFullScreenHint =>
+      'Allow MirrorLine Plus in Android settings to see incoming calls full screen when locked.';
+
+  @override
+  String get liveAnswer => 'Answer and talk';
+
+  @override
+  String get liveReply => 'Reply';
+
+  @override
+  String get liveSend => 'Send';
+
+  @override
+  String get liveSubmitted => 'Reply handed to the source app.';
+
+  @override
+  String get liveAnswerSent => 'Connecting secure call audio…';
+
+  @override
+  String get liveFailed =>
+      'Action unavailable. Check permissions and whether the call or notification is still active on the source.';
+
+  @override
+  String get liveDisabled =>
+      'Enable this action in Settings → Sounds and phone controls on the SIM phone.';
+
+  @override
+  String get liveOffline =>
+      'Phones are disconnected. The action was not queued.';
+
+  @override
+  String get liveUnknown =>
+      'No confirmation. Check the source phone before trying again.';
+
+  @override
+  String get liveWa => 'WhatsApp calls';
+
+  @override
+  String get liveWaGuide =>
+      'Open WhatsApp on the phone without a SIM. During setup select ⋮ → Link as companion device. On the phone with your account, go to Linked devices → Link a device and scan the WhatsApp QR. Answer calls directly in WhatsApp on the linked phone.';
+
+  @override
+  String get liveSettingsError =>
+      'Could not open settings. Check Android app settings.';
+
+  @override
+  String get liveOkay => 'OK';
 
   @override
   String get appTitle => 'MirrorLine';
@@ -46,7 +325,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get roleMainDesc =>
-      'Sees notifications, can reject calls, reply to SMS.';
+      'Answer calls and talk on this phone without a SIM, and reply to texts and notifications.';
 
   @override
   String get roleSource => 'Other Phone';
@@ -152,7 +431,20 @@ class AppLocalizationsEn extends AppLocalizations {
   String get pairingUnknownDevice => 'Unknown Device';
 
   @override
-  String get pairingErrorConnectionFailed => 'Could not connect.';
+  String get pairingErrorConnectionFailed =>
+      'Could not reach the other phone. Keep its QR screen open, connect both phones to the same Wi-Fi, check VPN and guest network settings, then scan the current code again.';
+
+  @override
+  String get pairingLanPermission =>
+      'Both phones need local network access. Allow Nearby devices for MirrorLine, then try again.';
+
+  @override
+  String get pairingLanUnavailable =>
+      'No local address is available. Connect to Wi-Fi and try again.';
+
+  @override
+  String get pairingListenerUnavailable =>
+      'This phone is not listening for pairing requests. Retry or scan the code on the other phone.';
 
   @override
   String get pairingErrorRejectedOrTimedOut =>
@@ -387,7 +679,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connBannerOffline =>
-      'No connection. Searching for peer; make sure you\'re on the same WiFi network.';
+      'Searching for the paired phone. Use the same Wi-Fi network or the SIM phone’s Mobile Hotspot.';
 
   @override
   String get connErrorServerStartFailed => 'Could not start server';
@@ -523,6 +815,35 @@ class AppLocalizationsEn extends AppLocalizations {
   String notificationsSelectedCount(int count) {
     return '$count selected';
   }
+
+  @override
+  String get notificationsClearAll => 'Clear all';
+
+  @override
+  String historyClearCalls(int count) {
+    return '$count call records will be removed. Active calls are kept.';
+  }
+
+  @override
+  String historyClearSms(int count) {
+    return '$count messages will be removed. Pending messages are kept.';
+  }
+
+  @override
+  String get historySourceScope =>
+      'Matching MirrorLine records on connected devices will also be removed. The original phone records are kept.';
+
+  @override
+  String get historyLocalScope =>
+      'Only MirrorLine history on this device will be removed.';
+
+  @override
+  String get notificationsSourceScope =>
+      'These entries will also be removed from MirrorLine on connected devices.';
+
+  @override
+  String get notificationsLocalScope =>
+      'Only entries in MirrorLine on this device will be deleted.';
 
   @override
   String get notificationsDeleteSelected => 'Delete selected notifications';

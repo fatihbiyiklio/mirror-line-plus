@@ -1,3 +1,6 @@
+// Flutter 3.50 still generates GlobalMaterialLocalizations for the SDK delegates.
+// ignore_for_file: deprecated_member_use
+
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
 import 'app_localizations.dart';
@@ -7,6 +10,280 @@ import 'app_localizations.dart';
 /// The translations for Turkish (`tr`).
 class AppLocalizationsTr extends AppLocalizations {
   AppLocalizationsTr([String locale = 'tr']) : super(locale);
+
+  @override
+  String get historyDeleteError => 'Kayıtlar silinemedi. Lütfen tekrar dene.';
+
+  @override
+  String get sharedTitle => 'Doğrudan paylaşımlı sesi kullan';
+
+  @override
+  String get sharedHint =>
+      'Özel yönlendirmede ses kesiliyorsa aç. Sonraki aramalarda bu telefonun mikrofonu ve ahizesi de açık kalabilir. Kapalıyken önce özel yönlendirme denenir.';
+
+  @override
+  String get setupHeader => 'İzinler ve kurulum rehberi';
+
+  @override
+  String get setupCheck => 'İzinleri kontrol et';
+
+  @override
+  String get setupHint =>
+      'Eksik bir izne dokunarak Android’den izin iste. Ayarlardan döndüğünde liste yenilenir.';
+
+  @override
+  String get setupGuide => 'Rehbere devam et';
+
+  @override
+  String get setupFinish => 'Bitir';
+
+  @override
+  String get setupOptional => 'Diğer özellikler';
+
+  @override
+  String get setupAlerts => 'Arama ve hizmet bildirimleri';
+
+  @override
+  String get setupPhone => 'Telefon, arama kaydı ve yanıtlama';
+
+  @override
+  String get setupLan => 'Yerel ağ ve yakındaki cihazlar';
+
+  @override
+  String get setupSms => 'SMS alma, okuma ve gönderme';
+
+  @override
+  String get setupMic => 'Görüşme mikrofonu';
+
+  @override
+  String get setupCamera => 'QR taramak için kamera';
+
+  @override
+  String get setupContacts => 'Kişi adları için rehber erişimi';
+
+  @override
+  String get setupListener => 'Diğer uygulamaların bildirimlerine erişim';
+
+  @override
+  String get setupBattery => 'Arka planda çalışmak için pil istisnası';
+
+  @override
+  String get setupAlarms => 'Yeniden bağlantı için kesin alarmlar';
+
+  @override
+  String get setupRing => 'Arama kanalında açılır bildirimler';
+
+  @override
+  String get setupInfo => 'Uygulama bilgilerini aç';
+
+  @override
+  String get setupError =>
+      'İşlem tamamlanamadı. Android ayarlarından izinleri kontrol et.';
+
+  @override
+  String get setupMissing => 'Eksik';
+
+  @override
+  String get setupReady => 'Hazır';
+
+  @override
+  String get setupRefresh => 'Tekrar kontrol et';
+
+  @override
+  String get setupWireless => 'Bilgisayarsız Shizuku kurulumu';
+
+  @override
+  String get setupInstalled => 'Shizuku kurulu';
+
+  @override
+  String get setupRunning => 'Shizuku çalışıyor';
+
+  @override
+  String get setupGrant => 'MirrorLine Plus için Shizuku izni';
+
+  @override
+  String get setupInstall => 'Shizuku’yu indir';
+
+  @override
+  String get setupOpen => 'Shizuku’yu aç';
+
+  @override
+  String get setupAbout => 'Telefon hakkında';
+
+  @override
+  String get setupDev => 'Geliştirici seçeneklerini aç';
+
+  @override
+  String get setupAuth => 'Shizuku’dan izin iste';
+
+  @override
+  String get setupWifiTitle => 'Güvendiğin bir Wi-Fi ağına bağlan';
+
+  @override
+  String get setupWifi =>
+      'Yalnızca SIM kartlı telefonda Shizuku’yu kur ve bildirimlerine izin ver. Çalışıyorsa doğrudan izin adımına geç.';
+
+  @override
+  String get setupDebugTitle => 'Kablosuz hata ayıklamayı aç';
+
+  @override
+  String get setupDebug =>
+      'Samsung’da Ayarlar → Telefon hakkında → Yazılım bilgileri → Yapım numarası’na 7 kez dokun. Ayarlar’a dönüp Geliştirici seçenekleri → Kablosuz hata ayıklama’yı aç. Shizuku isterse USB hata ayıklamayı da etkinleştir. Kablo gerekmez.';
+
+  @override
+  String get setupCodeTitle => 'Shizuku’yu bu telefonla eşleştir';
+
+  @override
+  String get setupCode =>
+      'Shizuku’da Kablosuz hata ayıklama ile başlat → Eşleştirme’ye dokun. Android’de Kablosuz hata ayıklama satırına, ardından Eşleştirme koduyla cihaz eşleştir’e dokun. Altı haneli kodu yalnızca Shizuku bildirimine yaz. Bu kod iki telefonu eşleştirmez.';
+
+  @override
+  String get setupStartTitle => 'Hizmeti başlat ve izin ver';
+
+  @override
+  String get setupStart =>
+      'Shizuku’da kablosuz hata ayıklama bölümünden Başlat’a dokun. Çalıştığını gördüğünde buraya dönüp MirrorLine Plus’a izin ver. Kodla eşleştirmeyi genellikle bir kez yaparsın.';
+
+  @override
+  String get setupBoot => 'Shizuku açılış ayarı ve sistem izni';
+
+  @override
+  String get setupBootHint =>
+      'Bu ayar tek başına ses bağlantısı kurmaz. Açılıştan sonra “Shizuku çalışıyor” ve erişim iznini kontrol et. Hazır değilse aynı güvenilir Wi-Fi’da önce Shizuku → Başlat’ı dene. Android’de Kablosuz hata ayıklama → Eşleştirilen cihazlar listesinde Shizuku yoksa yeni kodla eşleştir.';
+
+  @override
+  String get setupBootTitle => 'Yeniden başlatınca otomatik bağlan';
+
+  @override
+  String get setupBootGuide =>
+      'Android 13 ve üstünde Shizuku 13.6 veya yenisini kullan. Android sorarsa yalnızca kendi özel ağında “Bu ağda her zaman izin ver”i seç. Shizuku’da kablosuz yöntemle bir kez başlat. Shizuku → Ayarlar → Başlangıç → Açılışta başlat seçeneğini kontrol et. Bazı sürümlerde adında “root” yazar. Telefon açılınca kilidi aç ve aynı Wi-Fi’a bağlan. MirrorLine hizmeti bekler, hazır olunca kendiliğinden bağlanır. Uyarı kalırsa bildirime dokunup Shizuku’da Başlat’ı seç. Bu özellik kablosuz hata ayıklamayı yeniden açabilir ve hata ayıklama yetkilerinin süresini uzatabilir.';
+
+  @override
+  String get setupSourcePair =>
+      'İki telefonu aynı Wi-Fi ağına bağla. QR Göster’i seç, diğer telefonda QR Tara ile eşleşmeyi onayla. Ayarlar → Sesler ve telefon kontrolü → Eşleşen telefondan yanıtla ve konuş’u aç. Dışarı çıkmadan Shizuku’nun çalıştığını kontrol et. Bu telefonda Mobil Erişim Noktası’nı açıp diğer telefonu o ağa bağla. Yeniden QR okutman gerekmez.';
+
+  @override
+  String get setupHandsetPair =>
+      'Shizuku yalnızca SIM kartlı telefonda gerekir. Aynı Wi-Fi ağında QR Tara ile SIM kartlı telefondaki kodu bir kez okut. Eşleşmeyi onayla ve SIM kartlı telefonda ses aktarımını aç. Dışarıda bu telefonu SIM kartlı telefonun Mobil Erişim Noktası’na bağla. Otomatik yeniden bağlanmayı açabilirsin.';
+
+  @override
+  String get setupPaired =>
+      'Telefonlar zaten eşleştirilmiş. Yeniden QR okutman gerekmiyor.';
+
+  @override
+  String get setupControls =>
+      'Kilit ekranında Yanıtla veya Reddet’e dokun. Kilit açıkken Android üstte bir bildirim gösterebilir. Yanıtladıktan sonra mikrofonu susturabilir, hoparlöre geçebilir ve aramayı bitirebilirsin.';
+
+  @override
+  String get setupControlsTitle => 'Kilit ekranından yanıtla';
+
+  @override
+  String get setupLast => 'Görüşme aktarımını etkinleştir';
+
+  @override
+  String get setupExisting =>
+      'Ayarlar → Sesler ve telefon kontrolü altında Eşleşen telefondan yanıtla ve konuş seçeneğini kontrol et. Aktarım yalnızca eşleşen cihazdan yanıtladığın SIM aramalarında başlar.';
+
+  @override
+  String get setupBack => 'İzinlere dön';
+
+  @override
+  String get setupLater => 'Daha sonra';
+
+  @override
+  String get setupRemaining =>
+      'Bazı izinler eksik. İlgili özellikler izin verilene kadar çalışmayabilir.';
+
+  @override
+  String get liveTitle => 'Sesler ve telefon kontrolü';
+
+  @override
+  String get liveCallSound => 'Arama zil sesi';
+
+  @override
+  String get liveSmsSound => 'SMS sesi';
+
+  @override
+  String get liveAppSound => 'Uygulama bildirim sesi';
+
+  @override
+  String get liveSoundHint =>
+      'Android ayarlarında Ses seçeneğine dokunun. Bu ayarlar yalnızca bu telefondaki MirrorLine bildirimlerini etkiler.';
+
+  @override
+  String get liveAllowAnswer => 'Eşleşen telefondan yanıtla ve konuş';
+
+  @override
+  String get voicePrepare => 'Mikrofonu ve bildirimleri hazırla';
+
+  @override
+  String get voiceReady => 'Kilit ekranından yanıtlamak için izinler hazır.';
+
+  @override
+  String get liveAllowReply => 'Eşleşen telefondan mesaj yanıtlama';
+
+  @override
+  String get liveReplyInfo =>
+      'Yalnızca izlenen uygulamaların Yanıtla seçeneği olan etkin bildirimleri için.';
+
+  @override
+  String get liveAudioInfo =>
+      'Yanıtladığında bu telefonun ahizesini ve mikrofonunu kullanırsın. Görüşme ekranından mikrofonu kapatabilir veya hoparlöre geçebilirsin.';
+
+  @override
+  String get liveSourceInfo =>
+      'Özel ses yönlendirmesi kurulamazsa çift yönlü paylaşımlı ses devreye girer. Bu telefonun ahizesi ve mikrofonu açık kalabilir. Diğer telefonu sessize almak bu mikrofonu kapatmaz. Aktarım durursa arama bu telefonda sürebilir.';
+
+  @override
+  String get voiceFullScreen => 'Tam ekran arama izni';
+
+  @override
+  String get voiceFullScreenHint =>
+      'Kilit ekranında gelen aramaları tam ekran görmek için Android ayarlarında MirrorLine Plus’a izin ver.';
+
+  @override
+  String get liveAnswer => 'Yanıtla ve konuş';
+
+  @override
+  String get liveReply => 'Yanıtla';
+
+  @override
+  String get liveSend => 'Gönder';
+
+  @override
+  String get liveSubmitted => 'Yanıt kaynak uygulamaya iletildi.';
+
+  @override
+  String get liveAnswerSent => 'Şifreli ses bağlantısı kuruluyor…';
+
+  @override
+  String get liveFailed =>
+      'İşlem kullanılamıyor. Kaynak telefonda aramanın veya bildirimin hâlâ etkin olduğunu ve izinleri kontrol edin.';
+
+  @override
+  String get liveDisabled =>
+      'SIM kartlı telefonda Ayarlar → Sesler ve telefon kontrolü bölümünden bu işleme izin verin.';
+
+  @override
+  String get liveOffline => 'Telefonlar bağlı değil. İşlem sıraya alınmadı.';
+
+  @override
+  String get liveUnknown =>
+      'Sonuç doğrulanamadı. Tekrar denemeden önce kaynak telefondan kontrol edin.';
+
+  @override
+  String get liveWa => 'WhatsApp aramaları';
+
+  @override
+  String get liveWaGuide =>
+      'SIM’siz telefonda WhatsApp’ı açın. Kurulumda ⋮ menüsünden yardımcı cihaz olarak bağlanmayı seçin. WhatsApp hesabınızın olduğu telefonda Bağlı cihazlar → Cihaz bağla ile WhatsApp’ın QR kodunu okutun. Aramayı SIM’siz telefonda doğrudan WhatsApp’ta yanıtlayın.';
+
+  @override
+  String get liveSettingsError =>
+      'Ayar açılamadı. Android uygulama ayarlarını kontrol edin.';
+
+  @override
+  String get liveOkay => 'Tamam';
 
   @override
   String get appTitle => 'MirrorLine';
@@ -42,24 +319,24 @@ class AppLocalizationsTr extends AppLocalizations {
   String get roleHint => 'Rolü daha sonra ayarlardan değiştirebilirsiniz.';
 
   @override
-  String get roleMain => 'Asıl Telefon';
+  String get roleMain => 'SIM’siz telefon';
 
   @override
   String get roleMainDesc =>
-      'Bildirimleri görür, aramaları reddedebilir, SMS’lere yanıt yazarsınız.';
+      'Bu telefonda gelen aramaları yanıtlayıp konuşabilir, SMS ve bildirimlere yanıt verebilirsin.';
 
   @override
-  String get roleSource => 'Diğer Telefon';
+  String get roleSource => 'SIM kartlı telefon';
 
   @override
   String get roleSourceDesc =>
-      'SIM’in bulunduğu, arka planda arama ve SMS eventlerini yakalayan cihaz.';
+      'SIM kart bu telefonda. Aramaları, mesajları ve seçtiğin bildirimleri eşleşen telefona iletir.';
 
   @override
-  String get roleMainSelected => 'Asıl Telefon seçildi';
+  String get roleMainSelected => 'SIM’siz telefon seçildi';
 
   @override
-  String get roleSourceSelected => 'Diğer Telefon seçildi';
+  String get roleSourceSelected => 'SIM kartlı telefon seçildi';
 
   @override
   String get batteryDialogTitle => 'Arka planda güvenilir çalışma';
@@ -152,7 +429,20 @@ class AppLocalizationsTr extends AppLocalizations {
   String get pairingUnknownDevice => 'Bilinmeyen Cihaz';
 
   @override
-  String get pairingErrorConnectionFailed => 'Bağlantı kurulamadı.';
+  String get pairingErrorConnectionFailed =>
+      'Diğer telefona ulaşılamadı. İki telefonu aynı Wi-Fi ağına bağlayın. VPN ve misafir ağı ayarlarını kontrol edin. Diğer telefonda QR ekranını açık tutup güncel kodu tekrar okutun.';
+
+  @override
+  String get pairingLanPermission =>
+      'İki telefonun da yerel ağa erişmesi gerekiyor. MirrorLine için Yakındaki cihazlar iznini açıp tekrar deneyin.';
+
+  @override
+  String get pairingLanUnavailable =>
+      'Yerel ağ adresi bulunamadı. Wi-Fi ağına bağlanıp tekrar deneyin.';
+
+  @override
+  String get pairingListenerUnavailable =>
+      'Bu telefon eşleşme isteklerini dinlemiyor. Tekrar deneyin veya diğer telefondaki kodu okutun.';
 
   @override
   String get pairingErrorRejectedOrTimedOut =>
@@ -388,7 +678,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connBannerOffline =>
-      'Bağlantı yok. Eş cihaz aranıyor; aynı WiFi ağında olduğunuzdan emin olun.';
+      'Eşleşen telefon aranıyor. Aynı Wi-Fi ağını veya SIM kartlı telefonun Mobil Erişim Noktası’nı kullan.';
 
   @override
   String get connErrorServerStartFailed => 'Sunucu başlatılamadı';
@@ -524,6 +814,35 @@ class AppLocalizationsTr extends AppLocalizations {
   String notificationsSelectedCount(int count) {
     return '$count seçili';
   }
+
+  @override
+  String get notificationsClearAll => 'Tümünü temizle';
+
+  @override
+  String historyClearCalls(int count) {
+    return '$count arama kaydı silinecek. Devam eden aramalar korunur.';
+  }
+
+  @override
+  String historyClearSms(int count) {
+    return '$count SMS silinecek. Gönderilmekte olan mesajlar korunur.';
+  }
+
+  @override
+  String get historySourceScope =>
+      'Bu işlem bağlı cihazlardaki MirrorLine kopyalarını da siler. Telefonun kendi kayıtları korunur.';
+
+  @override
+  String get historyLocalScope =>
+      'Yalnızca bu cihazdaki MirrorLine geçmişi temizlenir.';
+
+  @override
+  String get notificationsSourceScope =>
+      'Bu kayıtlar bağlı cihazlardaki MirrorLine listelerinden de silinir.';
+
+  @override
+  String get notificationsLocalScope =>
+      'Yalnızca bu cihazdaki MirrorLine kayıtları silinir.';
 
   @override
   String get notificationsDeleteSelected => 'Seçilen bildirimleri sil';

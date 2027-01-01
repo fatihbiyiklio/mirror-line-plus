@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/home/home_screen.dart';

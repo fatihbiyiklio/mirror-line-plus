@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/features/sms/sms_thread_provider.dart';
 

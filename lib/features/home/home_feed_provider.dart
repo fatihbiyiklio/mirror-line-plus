@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/call_event.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
@@ -79,14 +81,26 @@ final homeFeedPaginatedProvider =
     ) {
       final notifier = HomeFeedPaginated(ref);
       Future.microtask(() => notifier.loadInitial());
-      ref.listen(callFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(callFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion();
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
-      ref.listen(smsFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(smsFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion();
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
-      ref.listen(notificationFacadeProvider, (_, _) {
-        Future.microtask(() => notifier.refresh());
+      ref.listen(notificationFacadeProvider, (before, after) {
+        if (before != null && after.length < before.length) {
+          notifier.afterDeletion();
+        } else {
+          unawaited(notifier.refresh());
+        }
       });
       return notifier;
     });
@@ -96,9 +110,35 @@ class HomeFeedPaginated
   HomeFeedPaginated(this.ref) : super(PaginatedListState<HomeFeedItem>());
 
   final Ref ref;
+  int _revision = 0;
+  bool _usingSnapshot = false;
+
+  // A fresh database page cannot say which old rows were deleted. Rebase
+  // pagination on the complete facade lists after an explicit deletion.
+  void afterDeletion({bool more = false}) {
+    if (!mounted) return;
+    _usingSnapshot = true;
+    ++_revision;
+    final all = _mergeAndSort(
+      ref.read(callFacadeProvider),
+      ref.read(smsFacadeProvider),
+      ref.read(notificationFacadeProvider),
+    );
+    final count =
+        (state.items.length < kDefaultPageSize
+            ? kDefaultPageSize
+            : state.items.length) +
+        (more ? kDefaultPageSize : 0);
+    state = PaginatedListState<HomeFeedItem>(
+      items: all.take(count).toList(),
+      hasLoadedInitial: true,
+      hasReachedEnd: all.length <= count,
+    );
+  }
 
   Future<void> loadInitial() async {
-    if (state.isLoading) return;
+    if (!mounted || state.isLoading) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final since = yesterdayStart();
@@ -115,6 +155,7 @@ class HomeFeedPaginated
       final calls = await callFuture;
       final sms = await smsFuture;
       final notifications = await notifFuture;
+      if (!mounted || request != _revision) return;
 
       final merged = _mergeAndSort(calls, sms, notifications);
       final visible = merged.length > kDefaultPageSize
@@ -134,13 +175,19 @@ class HomeFeedPaginated
       _smsOffset = sms.length;
       _notifOffset = notifications.length;
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
   }
 
   Future<void> loadMore() async {
-    if (state.isLoading || state.hasReachedEnd) return;
+    if (!mounted || state.isLoading || state.hasReachedEnd) return;
+    if (_usingSnapshot) {
+      afterDeletion(more: true);
+      return;
+    }
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final callFuture = ref
@@ -156,6 +203,7 @@ class HomeFeedPaginated
       final calls = await callFuture;
       final sms = await smsFuture;
       final notifications = await notifFuture;
+      if (!mounted || request != _revision) return;
 
       final merged = _mergeAndSort(calls, sms, notifications);
       final combined = [...state.items, ...merged]
@@ -177,6 +225,7 @@ class HomeFeedPaginated
       _smsOffset += sms.length;
       _notifOffset += notifications.length;
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
@@ -201,6 +250,11 @@ class HomeFeedPaginated
   /// updates from the socket appear without an app restart.
   Future<void> refresh() async {
     if (!mounted) return;
+    if (_usingSnapshot) {
+      afterDeletion();
+      return;
+    }
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       final since = yesterdayStart();
@@ -217,7 +271,7 @@ class HomeFeedPaginated
       final calls = await callFuture;
       final sms = await smsFuture;
       final notifications = await notifFuture;
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
 
       final fresh = _mergeAndSort(calls, sms, notifications);
       final merged = dedupeById([...fresh, ...state.items], (i) => i.id)
@@ -229,7 +283,7 @@ class HomeFeedPaginated
         pageOffset: state.pageOffset,
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }

@@ -20,13 +20,18 @@ import 'package:mirrorline/core/security/security_constants.dart';
 import 'package:mirrorline/core/services/connectivity_service.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
 import 'package:mirrorline/core/services/queue_service.dart';
+import 'package:mirrorline/core/services/watched_apps_service.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
 import 'package:mirrorline/features/calls/call_facade.dart';
 import 'package:mirrorline/features/connection/connection_status_provider.dart';
+import 'package:mirrorline/features/connection/device_coordinator.dart';
+import 'package:mirrorline/features/connection/desktop_history.dart';
+import 'package:mirrorline/features/connection/live_actions.dart';
 import 'package:mirrorline/features/connection/connection_endpoint_guard.dart';
 import 'package:mirrorline/features/connection/force_connect_strategy.dart';
 import 'package:mirrorline/features/connection/peer_discovery_coordinator.dart';
 import 'package:mirrorline/features/connection/reconnect_scheduler.dart';
+import 'package:mirrorline/features/connection/wifi_gateway.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
 import 'package:mirrorline/features/pairing/pairing_facade.dart';
 import 'package:mirrorline/features/pairing/peer_facade.dart';
@@ -132,7 +137,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   ConnectionFacade(this._ref) : super(false) {
     _reconnectScheduler = ReconnectScheduler(
       logger: _logger,
-      onReconnect: (ip, port) => _connectTo(ip, port),
+      onReconnect: (ip, port) => _connectPreferred(ip, port),
       getPeerIp: () => _lastDiscoveredIp ?? _peer?.ip,
       getPeerPort: () => _peer?.port ?? 0,
     );
@@ -149,6 +154,112 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   }
 
   bool get isSource => _peer?.role == 'source';
+  final _live = LiveActions();
+  final _devices = DeviceCoordinator();
+
+  bool get _canControl {
+    final socket = _socketManager;
+    return state &&
+        socket != null &&
+        socket.isConnected &&
+        socket.isAuthed &&
+        !socket.isPairingMode &&
+        _peer?.publicKey.isNotEmpty == true;
+  }
+
+  Future<ActionResult> control(
+    LiveAction action,
+    String target, {
+    String? packageName,
+    String? text,
+    String? offer,
+  }) async {
+    if (!_canControl || _peer?.role != 'main') return ActionResult.offline;
+    final socket = _socketManager!;
+    return _live.request(
+      action,
+      target,
+      (data) => socket.sendMessage(MessageTypes.liveRequest, data),
+      packageName: packageName,
+      text: text,
+      offer: offer,
+    );
+  }
+
+  Future<void> _handleControl(Map<String, dynamic> data) async {
+    final peer = _peer;
+    final socket = _socketManager;
+    final id = data['requestId'];
+    final target = data['target'];
+    final action = LiveAction.values
+        .where((e) => e.name == data['action'])
+        .firstOrNull;
+    if (!_canControl ||
+        !isSource ||
+        peer == null ||
+        socket == null ||
+        id is! String ||
+        id.length != 36 ||
+        target is! String ||
+        target.isEmpty ||
+        target.length > 128 ||
+        action == null) {
+      return;
+    }
+    var result = ActionResult.disabled;
+    final sharedOnly =
+        action == LiveAction.voice && await LiveAccess.sharedOnly(peer);
+    if (await LiveAccess.allowed(peer, action)) {
+      if (!_canControl ||
+          _peer?.id != peer.id ||
+          !identical(socket, _socketManager)) {
+        return;
+      }
+      final submitted = switch (action) {
+        LiveAction.voice => await _devices.calls.take(
+          target,
+          () => _ref
+              .read(callFacadeProvider.notifier)
+              .connectVoice(
+                target,
+                data['offer'],
+                sharedOnly: sharedOnly,
+                controlPeer: socket.remoteAddress,
+              ),
+        ),
+        LiveAction.answer => await _devices.calls.take(
+          target,
+          () =>
+              _ref.read(callFacadeProvider.notifier).answerRingingCall(target),
+        ),
+        LiveAction.reply =>
+          await _ref
+              .read(notificationFacadeProvider.notifier)
+              .replyToActive(target, data['packageName'], data['text']),
+      };
+      result = submitted ? ActionResult.submitted : ActionResult.unavailable;
+    }
+    if (_canControl &&
+        identical(socket, _socketManager) &&
+        _peer?.id == peer.id) {
+      await socket.sendMessage(MessageTypes.liveResult, {
+        'requestId': id,
+        'result': result.name,
+      });
+    }
+  }
+
+  Future<void> expireReply(String token) async {
+    if (isSource) {
+      _devices.publish(MessageTypes.notificationRemoved, {'token': token});
+    }
+    if (_canControl && isSource) {
+      await _socketManager!.sendMessage(MessageTypes.notificationRemoved, {
+        'token': token,
+      });
+    }
+  }
+
   bool get isConnecting => _connecting;
 
   /// Exposed so PairingFacade can reply on the live connection.
@@ -294,10 +405,10 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   /// is available for subnet scanning.
   Future<void> updateLocalIp() async {
     final allIps = await PeerDiscovery().getAllLocalIps();
-    if (allIps.isNotEmpty) {
-      _ref.read(connectionStatusProvider.notifier).setLocalIp(allIps.first.ip);
-      _allLocalIps = allIps.map((e) => e.ip).toList();
-    }
+    _allLocalIps = allIps.map((e) => e.ip).toList();
+    _ref
+        .read(connectionStatusProvider.notifier)
+        .setLocalIp(allIps.firstOrNull?.ip);
   }
 
   /// All local IPs across all interfaces (WiFi + VPN + ethernet). Used by
@@ -306,7 +417,15 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   List<String> _allLocalIps = [];
 
   Future<void> _startAsSource() async {
+    await TelephonyChannel.invokeAction('voiceStandby', {'enabled': 'false'});
     final peer = _peer!;
+    await TelephonyChannel.invokeAction('deskRun', {
+      'binding': peer.publicKey.isEmpty ? '' : '${peer.id}.${peer.publicKey}',
+    });
+    final voiceEnabled = await LiveAccess.allowed(peer, LiveAction.voice);
+    await TelephonyChannel.invokeAction('voiceWatch', {
+      'enabled': '$voiceEnabled',
+    });
     final key = _key!;
 
     _socketManager ??= _createSocketManager();
@@ -317,6 +436,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
         _ref.read(connectionStatusProvider.notifier).setServer(peer.port, true);
       } catch (e) {
         _logger.e('Server start failed: $e');
+        _ref.read(connectionStatusProvider.notifier).setServer(0, false);
         _ref
             .read(connectionStatusProvider.notifier)
             .recordConnectAttempt(
@@ -357,9 +477,14 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   }
 
   Future<void> _startAsMain() async {
+    await TelephonyChannel.invokeAction('deskRun', {'binding': ''});
+    await TelephonyChannel.invokeAction('voiceWatch', {'enabled': 'false'});
     final peer = _peer!;
     final key = _key!;
     final isPaired = peer.publicKey.isNotEmpty;
+    await TelephonyChannel.invokeAction('voiceStandby', {
+      'enabled': '$isPaired',
+    });
 
     if (!isPaired) {
       // Not yet paired to a specific device: also listen on our own port,
@@ -378,12 +503,15 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
               .setServer(peer.port, true);
         } catch (e) {
           _logger.e('Pairing-time server start failed: $e');
+          _ref.read(connectionStatusProvider.notifier).setServer(0, false);
         }
       }
       return;
     }
 
     if (!isUsablePeerEndpoint(peer: peer, localIps: _allLocalIps)) {
+      // A previous address can now belong to the handset after a roam.
+      if (await _tryWifiGateway() || state || _connecting) return;
       _logger.w('Paired peer has no usable remote endpoint. Waiting.');
       await _stopMachinery();
       return;
@@ -418,7 +546,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
             .read(connectionStatusProvider.notifier)
             .recordConnectAttempt(ConnectionErrorCode.peerIpUnknown);
       } else {
-        await _connectTo(ip, peer.port);
+        await _connectPreferred(ip, peer.port);
       }
     }
   }
@@ -435,12 +563,10 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
         _lastAcceptedMessageTimestamp = null;
         _ref.read(connectionStatusProvider.notifier).clearError();
         _logger.i('Socket connected and authenticated!');
-        // Source: the peer (Main) connected to us. Record its remote
-        // address so Settings shows the correct peer IP and future
-        // reconnects know where to find it. On Main this is a no-op
-        // (it already knows the IP it connected to).
-        final remote = _socketManager?.remoteAddress;
+        // Cache the actual authenticated address after a network change.
+        final remote = sm.remoteAddress;
         if (remote != null && remote.isNotEmpty) {
+          if (!isSource) _lastDiscoveredIp = remote;
           final peer = _peer;
           if (peer != null && peer.ip != remote) {
             _recordDiscoveredAddress(remote, peer.port);
@@ -451,6 +577,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
         _peerDiscoveryCoordinator.setThrottle(true);
       },
       onDisconnected: () {
+        _live.disconnect();
         if (sm.isPairingMode) {
           _ref
               .read(pairingFacadeProvider.notifier)
@@ -516,6 +643,54 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
 
   bool get _hasCompletedRemotePeer => hasCompletedRemotePeer(_peer);
 
+  Future<bool> _tryWifiGateway() async {
+    final peer = _peer;
+    if (isSource ||
+        state ||
+        _connecting ||
+        peer == null ||
+        !_hasCompletedRemotePeer) {
+      return false;
+    }
+    final generation = _connectGeneration;
+    final route = await TelephonyChannel.getWifiRoute();
+    if (_disposed ||
+        generation != _connectGeneration ||
+        peer.id != _peer?.id ||
+        isSource ||
+        state ||
+        _connecting) {
+      return false;
+    }
+    final gateway = hotspotCandidate(
+      peer: peer,
+      route: route,
+      localIps: _allLocalIps,
+      discoveredIp: _lastDiscoveredIp,
+    );
+    if (gateway == null) return false;
+    _logger.i('Trying Wi-Fi gateway for the paired phone.');
+    // onConnected stores this hint only after the peer authenticates.
+    return _connectTo(
+      gateway,
+      peer.port,
+      connectTimeout: const Duration(seconds: 2),
+    );
+  }
+
+  Future<bool> _connectPreferred(String ip, int port) async {
+    final id = _peer?.id;
+    if (await _tryWifiGateway()) return true;
+    if (_disposed ||
+        isSource ||
+        id != _peer?.id ||
+        port != _peer?.port ||
+        ip != (_lastDiscoveredIp ?? _peer?.ip)) {
+      return false;
+    }
+    return _connectTo(ip, port);
+  }
+
   Future<bool> _connectTo(
     String ip,
     int port, {
@@ -524,7 +699,8 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     final key = _key;
     if (key == null ||
         !isUsableEndpoint(ip: ip, port: port, localIps: _allLocalIps) ||
-        !isUsablePeerEndpoint(peer: _peer, localIps: _allLocalIps) ||
+        !_hasCompletedRemotePeer ||
+        isSource ||
         _connecting ||
         state) {
       return false;
@@ -547,6 +723,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
       }
       _socketManager ??= _createSocketManager();
       await _configureAuth(_socketManager!);
+      if (generation != _connectGeneration || _disposed) return false;
       final ok = await _socketManager!.connect(
         ip,
         port,
@@ -629,6 +806,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     }
 
     if (await _tryKnownNetworkFastPath()) return;
+    if (immediate && await _tryWifiGateway()) return;
     if (state || _connecting) return;
 
     await _peerDiscoveryCoordinator.maybeRunFallbackScan(
@@ -656,7 +834,6 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     if (fromScan) {
       if (state) return;
       _lastDiscoveredIp = ip;
-      _recordDiscoveredAddress(ip, port);
       if (_connecting) {
         _connectGeneration++;
         _connecting = false;
@@ -666,7 +843,6 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     } else {
       _lastDiscoveredIp = ip;
       _ref.read(connectionStatusProvider.notifier).recordBeacon(ip);
-      _recordDiscoveredAddress(ip, port);
       if (!state && !_connecting) {
         await _connectTo(ip, port);
       }
@@ -882,7 +1058,9 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     }
     _lastDiscoveredIp = null;
 
-    await _parallelForceConnect(statusNotifier);
+    if (!await _tryWifiGateway() && !state) {
+      await _parallelForceConnect(statusNotifier);
+    }
     statusNotifier.endForceConnect();
   }
 
@@ -1023,13 +1201,130 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // Telephony events (source device only)
   // ---------------------------------------------------------------------
 
+  Future<void> _desktopRequest(Map data) async {
+    if (!isSource || !_hasCompletedRemotePeer) return;
+    final id = data['id'] as String;
+    final sid = data['sid'] as String;
+    final op = data['op'] as String;
+    if (id.isEmpty ||
+        id.length > 128 ||
+        !await TelephonyChannel.invokeAction('deskCurrent', {'sid': sid}) ||
+        !isSource) {
+      return;
+    }
+    if (op == 'history') {
+      final mask = int.tryParse(data['access'] as String? ?? '') ?? 0;
+      final watched = _ref.read(watchedAppsProvider.notifier);
+      if ((mask & 4) != 0) await watched.initialized;
+      await DesktopHistory(
+        watched: watched.isWatched,
+        send: (type, payload) => TelephonyChannel.invokeAction('deskHistory', {
+          'sid': sid,
+          'type': type,
+          'payload': payload,
+        }),
+      ).run(mask);
+      return;
+    }
+    final calls = _ref.read(callFacadeProvider.notifier);
+    if (op == 'answer' || op == 'reject') {
+      final ok =
+          calls.activeRing(id) &&
+          await _devices.calls.take(
+            id,
+            () => op == 'reject'
+                ? calls.declineActive(id)
+                : TelephonyChannel.invokeAction('deskAccept', {
+                    'id': id,
+                    'sid': sid,
+                    'tag': data['tag'] as String,
+                  }),
+          );
+      _devices.publish('call_result', {'id': id, 'ok': ok, 'op': op});
+    } else if (op == 'sms' && _devices.newRequest(id)) {
+      final address = data['address'] as String;
+      final text = data['text'] as String;
+      if (!DeviceCoordinator.validSms(address, text)) {
+        _devices.publish(MessageTypes.smsStatus, {
+          'id': id,
+          'status': 'failed',
+        });
+        return;
+      }
+      final now = DateTime.now();
+      final payload = <String, dynamic>{
+        'id': id,
+        'address': address,
+        'body': text,
+        'timestamp': now.millisecondsSinceEpoch,
+      };
+      final status = await _ref
+          .read(smsFacadeProvider.notifier)
+          .transmit(id, payload, now);
+      _devices.publish(MessageTypes.smsStatus, {'id': id, 'status': status});
+      await _sendOrQueue(MessageTypes.smsCopy, {...payload, 'status': status});
+    } else if (op == 'reply' && _devices.newRequest(id)) {
+      final ok = await _ref
+          .read(notificationFacadeProvider.notifier)
+          .replyToActive(
+            data['target'] as String,
+            data['packageName'],
+            data['text'],
+          );
+      _devices.publish('notification_result', {'id': id, 'ok': ok});
+    }
+  }
+
   void _registerTelephonyHandler() {
     if (_telephonyHandlerRegistered) return;
     _telephonyHandlerRegistered = true;
 
     TelephonyChannel.setEventHandler((type, data) async {
+      if (type == 'onVoiceClosed') {
+        _devices.calls.failedSetup(data['id'] as String);
+        return;
+      }
+      if (type == 'onDesktop') {
+        try {
+          await _desktopRequest(data);
+        } catch (e) {
+          _logger.w('Desktop request failed: ${e.runtimeType}');
+        }
+        return;
+      }
       if (type == 'onNetworkChanged') {
         _handleNetworkChangedEvent(data);
+        return;
+      }
+      if (type == 'onVoiceInvite' || type == 'onVoiceDecline') {
+        final callId = data['id'];
+        if (callId is! String || isSource) return;
+        final calls = _ref.read(callFacadeProvider.notifier);
+        if (type == 'onVoiceDecline') {
+          if (calls.isRinging(callId) && _canControl) {
+            final sent = await _socketManager!.sendMessage(
+              MessageTypes.callRejected,
+              {'id': callId},
+            );
+            if (sent && calls.isRinging(callId)) {
+              await calls.updateStatus(callId, 'rejected');
+            }
+          }
+          return;
+        }
+        final result = calls.isRinging(callId)
+            ? await control(
+                LiveAction.voice,
+                callId,
+                offer: data['offer'] as String?,
+              )
+            : ActionResult.unavailable;
+        if (result != ActionResult.submitted) {
+          await TelephonyChannel.invokeAction('voiceStatus', {
+            'id': callId,
+            'status': result.name,
+          });
+        }
         return;
       }
       if (!isSource) return;
@@ -1099,8 +1394,38 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     final payload = jsonDecode(decrypted) as Map<String, dynamic>;
     final now = DateTime.now();
 
+    if (isSource && message.type == MessageTypes.callRejected) {
+      final id = payload['id'];
+      if (id is String) {
+        await _devices.calls.take(
+          id,
+          () => _ref.read(callFacadeProvider.notifier).declineActive(id),
+        );
+      }
+      return;
+    }
+    if (isSource && message.type == MessageTypes.smsOutgoing) {
+      final id = payload['id'] as String? ?? message.id;
+      final status = await _ref
+          .read(smsFacadeProvider.notifier)
+          .transmit(id, payload, now, encrypted: message.payload);
+      _devices.publish(MessageTypes.smsCopy, {
+        ...payload,
+        'id': id,
+        'status': status,
+      });
+      await _sendOrQueue(MessageTypes.smsStatus, {'id': id, 'status': status});
+      return;
+    }
     switch (message.type) {
+      case MessageTypes.liveRequest:
+        await _handleControl(payload);
+        break;
+      case MessageTypes.liveResult:
+        if (_canControl && !isSource) _live.receive(payload);
+        break;
       case MessageTypes.callIncoming:
+      case MessageTypes.callDelete:
       case MessageTypes.callRejected:
       case MessageTypes.callStatus:
       case MessageTypes.callInfo:
@@ -1110,6 +1435,8 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
         break;
 
       case MessageTypes.smsIncoming:
+      case MessageTypes.smsDelete:
+      case MessageTypes.smsCopy:
       case MessageTypes.smsOutgoing:
       case MessageTypes.smsStatus:
         await _ref
@@ -1123,6 +1450,8 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
 
       case MessageTypes.notificationMirrored:
       case MessageTypes.notificationRemoved:
+      case MessageTypes.notificationDelete:
+        if (isSource) return;
         await _ref
             .read(notificationFacadeProvider.notifier)
             .handleIncomingMessage(message.type, payload, message, now);
@@ -1183,9 +1512,12 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Future<bool> _sendOrQueue(String type, Map<String, dynamic> payload) async {
-    final sent = await _socketManager?.sendMessage(type, payload) ?? false;
+    if (isSource) _devices.publish(type, payload);
+    final sent =
+        _canControl && await _socketManager!.sendMessage(type, payload);
     if (!sent) {
-      await _queue.enqueue(type, jsonEncode(payload));
+      final stored = Map<String, dynamic>.of(payload)..remove('replyToken');
+      await _queue.enqueue(type, jsonEncode(stored));
       _logger.w('$type queued for later delivery.');
     }
     return sent;
@@ -1304,6 +1636,10 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
   // ---------------------------------------------------------------------
 
   Future<void> _stopMachinery() async {
+    await TelephonyChannel.invokeAction('deskRun', {'binding': ''});
+    await TelephonyChannel.invokeAction('voiceWatch', {'enabled': 'false'});
+    await TelephonyChannel.invokeAction('voiceReset');
+    await TelephonyChannel.invokeAction('voiceStandby', {'enabled': 'false'});
     // _healthTimer deliberately keeps running (not cancelled here) -- it's
     // a session-long self-healing loop, not tied to pairing state. If a
     // user pairs again later, its next tick picks the new peer straight
@@ -1342,6 +1678,7 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
 
   @override
   void dispose() {
+    _live.disconnect();
     _disposed = true;
     WidgetsBinding.instance.removeObserver(this);
     _connectivity.stopListening();

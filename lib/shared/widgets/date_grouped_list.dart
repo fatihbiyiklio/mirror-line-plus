@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/shared/widgets/date_header.dart';
 
 /// Walks the already-sorted [items] and inserts a [DateHeader] before any

@@ -10,6 +10,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:logger/logger.dart';
 import 'package:mirrorline/core/data/database.dart';
+import 'package:mirrorline/core/network/message_protocol.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/services/watched_apps_service.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
@@ -51,14 +52,16 @@ void main() {
   });
 
   ProviderContainer buildContainer(
-    List<MapEntry<String, Map<String, dynamic>>> sent,
-  ) {
+    List<MapEntry<String, Map<String, dynamic>>> sent, {
+    bool source = false,
+  }) {
     final container = ProviderContainer(
       overrides: [
         notificationFacadeProvider.overrideWith(
           (ref) => NotificationFacade(
             ref: ref,
             logger: Logger(),
+            isSource: () => source,
             sendOrQueue: (type, payload) async {
               sent.add(MapEntry(type, payload));
               return true;
@@ -77,6 +80,93 @@ void main() {
     addTearDown(container.dispose);
     return container;
   }
+
+  test(
+    'Source deletes are scoped, ordered, compatible and never echoed',
+    () async {
+      final sent = <MapEntry<String, Map<String, dynamic>>>[];
+      final source = buildContainer(sent, source: true);
+      final original = source.read(notificationFacadeProvider.notifier);
+      final watched = source.read(watchedAppsProvider.notifier);
+      await original.load();
+      await watched.initialized;
+      await watched.setWatched('messenger', true);
+      final now = DateTime.now();
+      await original.handleNativeEvent(
+        {
+          'packageName': 'messenger',
+          'id': 'native',
+          'text': 'example',
+          'replyToken': 'old',
+        },
+        id: 'a',
+        now: now,
+      );
+      final data = sent.single.value;
+      expect(data['id'], 'a');
+      await original.removeMany(['a']);
+      expect(sent.last.key, MessageTypes.notificationDelete);
+      expect(sent.last.value['ids'], ['a']);
+      expect(sent.last.value.toString(), isNot(contains('example')));
+      final message = MirrorMessage(
+        type: 'test',
+        id: 'm',
+        timestamp: 0,
+        payload: 'encrypted',
+      );
+      await original.handleIncomingMessage(
+        MessageTypes.notificationMirrored,
+        data,
+        message,
+        now,
+      );
+      expect(original.state, isEmpty);
+      final echo = <MapEntry<String, Map<String, dynamic>>>[];
+      final receiver = buildContainer(
+        echo,
+      ).read(notificationFacadeProvider.notifier);
+      final legacy = Map<String, dynamic>.of(data)..remove('id');
+      await Future.wait([
+        receiver.handleIncomingMessage(
+          MessageTypes.notificationMirrored,
+          legacy,
+          message,
+          now,
+        ),
+        receiver.handleIncomingMessage(
+          MessageTypes.notificationMirrored,
+          data,
+          message,
+          now,
+        ),
+        receiver.handleIncomingMessage(
+          MessageTypes.notificationMirrored,
+          {...data, 'id': 'b', 'replyToken': 'new'},
+          message,
+          now,
+        ),
+        receiver.handleIncomingMessage(
+          sent.last.key,
+          sent.last.value,
+          message,
+          now,
+        ),
+        receiver.handleIncomingMessage(
+          sent.last.key,
+          sent.last.value,
+          message,
+          now,
+        ),
+      ]);
+      expect(receiver.tokenFor('source:a'), isNull);
+      expect(receiver.tokenFor('source:b'), 'new');
+      await receiver.load();
+      expect(receiver.state.single.id, 'source:b');
+      await receiver.removeMany(['source:b']);
+      expect(receiver.state, isEmpty);
+      expect(echo, isEmpty);
+    },
+  );
 
   test('handleNativeEvent is a no-op when the package is unwatched', () async {
     final sent = <MapEntry<String, Map<String, dynamic>>>[];

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mirrorline/shared/widgets/date_header.dart';
 import 'package:mirrorline/shared/widgets/date_grouped_list.dart';

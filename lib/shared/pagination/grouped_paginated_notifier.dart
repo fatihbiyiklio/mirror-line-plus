@@ -31,14 +31,36 @@ abstract class GroupedPaginatedNotifier<E, G>
   bool _hasMoreRecent = false;
   bool _exhaustedOlder = false;
   int _recentLimit = 0;
+  int _revision = 0;
+
+  /// Deletions must replace both the visible and buffered pages. The facade
+  /// contains the complete committed history, including older group members.
+  void afterDeletion(List<E> remaining) {
+    if (!mounted) return;
+    ++_revision;
+    final groups = _groupAndSort(remaining);
+    final count = state.items.length < kDefaultPageSize
+        ? kDefaultPageSize
+        : state.items.length;
+    _remainingGroups = groups.skip(count).toList();
+    _hasMoreRecent = false;
+    _exhaustedOlder = true;
+    state = PaginatedListState<G>(
+      items: groups.take(count).toList(),
+      hasLoadedInitial: true,
+      hasReachedEnd: _remainingGroups.isEmpty,
+    );
+  }
 
   Future<void> loadInitial() async {
-    if (state.isLoading) return;
+    if (!mounted || state.isLoading) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
 
     try {
       _recentLimit = rawPageSize;
       final raw = await fetchRecent(limit: _recentLimit);
+      if (!mounted || request != _revision) return;
       final allGroups = _groupAndSort(raw);
       _hasMoreRecent = raw.length >= _recentLimit;
       final visible = allGroups.length > kDefaultPageSize
@@ -53,13 +75,15 @@ abstract class GroupedPaginatedNotifier<E, G>
         pageOffset: 0,
       );
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
   }
 
   Future<void> loadMore() async {
-    if (state.isLoading || state.hasReachedEnd) return;
+    if (!mounted || state.isLoading || state.hasReachedEnd) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
 
     try {
@@ -82,6 +106,7 @@ abstract class GroupedPaginatedNotifier<E, G>
       if (_hasMoreRecent) {
         _recentLimit += rawPageSize;
         final raw = await fetchRecent(limit: _recentLimit);
+        if (!mounted || request != _revision) return;
         final allGroups = _groupAndSort(raw);
         _hasMoreRecent = raw.length >= _recentLimit;
         final visible = allGroups.length > kDefaultPageSize
@@ -103,6 +128,7 @@ abstract class GroupedPaginatedNotifier<E, G>
         limit: rawPageSize,
         offset: state.pageOffset,
       );
+      if (!mounted || request != _revision) return;
       final newGroups = _groupAndSort(raw);
       final merged = mergeGroups(state.items, newGroups);
       final hasReachedEnd = raw.length < rawPageSize;
@@ -114,6 +140,7 @@ abstract class GroupedPaginatedNotifier<E, G>
         pageOffset: state.pageOffset + raw.length,
       );
     } catch (e) {
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }
@@ -139,11 +166,12 @@ abstract class GroupedPaginatedNotifier<E, G>
   /// than be dropped while a previous refresh is still in flight.
   Future<void> refresh() async {
     if (!mounted) return;
+    final request = ++_revision;
     state = state.copyWith(isLoading: true);
     try {
       _recentLimit = rawPageSize;
       final raw = await fetchRecent(limit: _recentLimit);
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
       final allGroups = _groupAndSort(raw);
       _hasMoreRecent = raw.length >= _recentLimit;
       final visible = allGroups.length > kDefaultPageSize
@@ -159,7 +187,7 @@ abstract class GroupedPaginatedNotifier<E, G>
         pageOffset: 0,
       );
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || request != _revision) return;
       state = state.copyWith(isLoading: false);
       rethrow;
     }

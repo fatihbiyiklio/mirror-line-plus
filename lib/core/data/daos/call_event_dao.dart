@@ -112,6 +112,16 @@ class CallEventDao {
     await db.delete('call_event', where: 'id = ?', whereArgs: [id]);
   }
 
+  Future<void> deleteMany(Set<String> ids) async {
+    if (ids.isEmpty) return;
+    final db = await _database;
+    final batch = db.batch();
+    for (final id in ids) {
+      batch.delete('call_event', where: 'id = ?', whereArgs: [id]);
+    }
+    await batch.commit(noResult: true);
+  }
+
   Future<void> deleteAll() async {
     final db = await _database;
     await db.delete('call_event');

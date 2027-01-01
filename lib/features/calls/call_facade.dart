@@ -9,6 +9,7 @@ import 'package:mirrorline/core/services/locale_service.dart';
 import 'package:mirrorline/core/services/notification_service.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
 import 'package:mirrorline/features/connection/connection_facade.dart';
+import 'package:mirrorline/features/connection/history_clear.dart';
 import 'package:uuid/uuid.dart';
 
 final callFacadeProvider = StateNotifierProvider<CallFacade, List<CallEvent>>((
@@ -43,6 +44,7 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
   final bool Function() _isSource;
   final SendOrQueue _sendOrQueue;
   final ShowNotification _notify;
+  late final HistoryClear _history;
 
   // The Dart-generated id of the call currently ringing (or, once
   // answered, still ongoing) on this Source device. Native reports state
@@ -85,8 +87,22 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
     required this._sendOrQueue,
     required this._notify,
   }) : super([]) {
-    load();
+    _history = HistoryClear(
+      MessageTypes.callDelete,
+      _isSource,
+      _sendOrQueue,
+      removeMany,
+      load(),
+    );
   }
+
+  Set<String> get clearableIds => {
+    for (final entry in state)
+      if (entry.status != 'ringing' && entry.status != 'answered') entry.id,
+  };
+
+  Future<void> clearHistory(Set<String> snapshot) =>
+      _history.clear(snapshot.intersection(clearableIds));
 
   // -----------------------------------------------------------------------
   // State (formerly CallListNotifier)
@@ -125,6 +141,12 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
   }
 
   Future<void> updateStatus(String id, String status) async {
+    if (!_isSource() && status != 'ringing') {
+      await TelephonyChannel.invokeAction('voiceStatus', {
+        'id': id,
+        'status': status,
+      });
+    }
     await _dao.updateStatus(id, status);
     state = state
         .map((e) => e.id == id ? e.copyWith(status: status) : e)
@@ -160,9 +182,9 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
   /// Permanently deletes every call in [ids] (used by multi-select clear).
   Future<void> removeMany(Iterable<String> ids) async {
     final idSet = ids.toSet();
+    await _dao.deleteMany(idSet);
     for (final id in idSet) {
       _cancelWatchdog(id);
-      await _dao.delete(id);
     }
     state = state.where((e) => !idSet.contains(e.id)).toList();
   }
@@ -302,6 +324,17 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
     Map<String, dynamic> payload,
     MirrorMessage message,
     DateTime now,
+  ) => _history.receive(
+    type,
+    payload,
+    () => _applyIncoming(type, payload, message, now),
+  );
+
+  Future<void> _applyIncoming(
+    String type,
+    Map<String, dynamic> payload,
+    MirrorMessage message,
+    DateTime now,
   ) async {
     switch (type) {
       case MessageTypes.callIncoming:
@@ -340,7 +373,7 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
         // immutable local `event` (still `ringing`), so the body shows the
         // live status, not a stale "Çalıyor".
         final current = _findCall(id) ?? event;
-        await _notifyCall(current);
+        await _notifyCall(current, alert: current.status == 'ringing');
         // Arm the self-healing watchdog: if the Source's MISSED never
         // arrives (socket died, queue lost) and the call is still
         // `ringing` after the timeout, it'll be auto-converted to `missed`
@@ -355,7 +388,7 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
         // guards against a reject command arriving after the call was
         // already answered/missed/ended, which would otherwise hang up
         // an unrelated live call instead of rejecting a ringing one.
-        if (_isSource() && id != null && id == _activeCallId) {
+        if (_isSource() && id != null && id == _activeCallId && isRinging(id)) {
           await TelephonyChannel.rejectCall();
           _activeCallId = null;
         }
@@ -407,17 +440,75 @@ class CallFacade extends StateNotifier<List<CallEvent>> {
 
   CallEvent? _findCall(String id) => state.where((e) => e.id == id).firstOrNull;
 
+  bool isRinging(String id) => _findCall(id)?.status == 'ringing';
+
+  bool activeRing(String id) =>
+      _isSource() && _activeCallId == id && isRinging(id);
+
+  Future<bool> declineActive(String id) async {
+    if (!activeRing(id) || !await TelephonyChannel.rejectCall()) return false;
+    if (_activeCallId == id) _activeCallId = null;
+    await updateStatus(id, 'rejected');
+    await _sendOrQueue(MessageTypes.callStatus, {
+      'id': id,
+      'status': 'rejected',
+    });
+    return true;
+  }
+
+  Future<bool> connectVoice(
+    String id,
+    Object? offer, {
+    bool sharedOnly = false,
+    String? controlPeer,
+  }) async {
+    if (!_isSource() ||
+        id != _activeCallId ||
+        !isRinging(id) ||
+        offer is! String ||
+        !offer.startsWith('MLS1:') ||
+        offer.length > 160) {
+      return false;
+    }
+    return TelephonyChannel.invokeAction('voiceConnect', {
+      'id': id,
+      'offer': offer,
+      'sharedOnly': '$sharedOnly',
+      'controlPeer': ?controlPeer,
+    });
+  }
+
+  Future<bool> answerRingingCall(String id) async {
+    if (!_isSource() ||
+        id != _activeCallId ||
+        _findCall(id)?.status != 'ringing') {
+      return false;
+    }
+    // Only the native ANSWERED transition can mark the call as answered.
+    return TelephonyChannel.invokeAction('answerCellular');
+  }
+
   /// Renders (or replaces, by id) the call notification from [event]'s
   /// current state. Single source of truth for notification rendering --
   /// callers always pass the *post-update* event so the body reflects the
   /// live status (missed/answered/ended) instead of a stale snapshot.
-  Future<void> _notifyCall(CallEvent event) async {
+  Future<void> _notifyCall(CallEvent event, {bool alert = false}) async {
     final l = appL10n(_ref);
+    if (!_isSource() &&
+        event.status == 'ringing' &&
+        await TelephonyChannel.invokeAction('voiceIncoming', {
+          'id': event.id,
+          'title': event.displayName(l),
+          'notificationId': (event.id.hashCode & 0x7fffffff).toString(),
+        })) {
+      return;
+    }
+    if (!_isSource() && event.status == 'answered') return;
     await _notify(
-      id: int.tryParse(event.id) ?? 1,
+      id: event.id.hashCode & 0x7fffffff,
       title: event.displayName(l),
       body: event.statusLabel(l),
-      payload: NotificationPayload(type: 'call', id: event.id),
+      payload: NotificationPayload(type: 'call', id: event.id, silent: !alert),
     );
   }
 

@@ -27,6 +27,21 @@ class PairingController {
 
   PairingController(this._ref);
 
+  Future<bool> prepareNetwork({required bool request}) async {
+    final allowed = await _ref
+        .read(pairingFacadeProvider.notifier)
+        .localNetworkAccess(request: request);
+    if (!allowed) return false;
+    // Refresh both the listener and the IP after a grant or a network change.
+    final connection = _ref.read(connectionFacadeProvider.notifier);
+    await connection.refresh();
+    await connection.updateLocalIp();
+    return true;
+  }
+
+  Future<bool> openPermissionSettings() =>
+      _ref.read(pairingFacadeProvider.notifier).openPermissionSettings();
+
   /// Returns false if there was no live socket to accept on (mirrors the
   /// old inline `socketManager != null` gate) -- the caller combines this
   /// with the facade's post-accept errorCode to know whether pairing

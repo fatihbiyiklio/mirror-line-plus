@@ -1,8 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/l10n/app_localizations.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/data/models/notification_event.dart';
 import 'package:mirrorline/core/theme/theme.dart';
+import 'package:mirrorline/features/connection/live_controls.dart';
+import 'package:mirrorline/features/pairing/peer_facade.dart';
 import 'package:mirrorline/features/notifications/notification_facade.dart';
 import 'package:mirrorline/features/notifications/notification_group_provider.dart';
 import 'package:mirrorline/shared/widgets/selectable_list_scaffold.dart';
@@ -21,6 +23,8 @@ class NotificationGroupDetailScreen extends ConsumerWidget {
     final colorScheme = theme.colorScheme;
     final l = AppLocalizations.of(context);
     final groups = ref.watch(notificationGroupsProvider);
+    final main = ref.watch(peerFacadeProvider)?.role == 'main';
+    final notifications = ref.read(notificationFacadeProvider.notifier);
 
     NotificationGroup? group;
     for (final g in groups) {
@@ -48,6 +52,7 @@ class NotificationGroupDetailScreen extends ConsumerWidget {
       itemBuilder: (context, event, isSelecting, isSelected, onTapSelect) =>
           _NotificationDetailTile(
             event: event,
+            replyToken: main ? notifications.tokenFor(event.id) : null,
             isSelecting: isSelecting,
             isSelected: isSelected,
             onTapSelect: onTapSelect,
@@ -74,7 +79,9 @@ class NotificationGroupDetailScreen extends ConsumerWidget {
       selectedCountLabel: (count) => l.notificationsSelectedCount(count),
       deleteTooltip: l.commonDeleteSelected,
       deleteTitle: l.notificationsDeleteSelected,
-      deleteConfirm: (selected) => l.notificationsDeleteOne(selected.length),
+      deleteConfirm: (selected) =>
+          '${l.notificationsDeleteOne(selected.length)}\n\n'
+          '${main ? l.notificationsLocalScope : l.notificationsSourceScope}',
       deletedMessage: l.notificationsDeleted,
       onDeleteSelected: (context, selected) async {
         await ref
@@ -85,21 +92,23 @@ class NotificationGroupDetailScreen extends ConsumerWidget {
   }
 }
 
-class _NotificationDetailTile extends StatelessWidget {
+class _NotificationDetailTile extends ConsumerWidget {
   final NotificationEvent event;
+  final String? replyToken;
   final bool isSelecting;
   final bool isSelected;
   final VoidCallback? onTapSelect;
 
   const _NotificationDetailTile({
     required this.event,
+    required this.replyToken,
     this.isSelecting = false,
     this.isSelected = false,
     this.onTapSelect,
   });
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final theme = Theme.of(context);
     final colorScheme = theme.colorScheme;
     final subtitle = (event.title.isNotEmpty && event.title != event.appName)
@@ -144,6 +153,12 @@ class _NotificationDetailTile extends StatelessWidget {
                 ],
               ),
             ),
+            if (!isSelecting && replyToken != null)
+              IconButton.filledTonal(
+                tooltip: AppLocalizations.of(context).liveReply,
+                icon: const Icon(Icons.reply_rounded),
+                onPressed: () => _reply(context, ref, replyToken!),
+              ),
             if (isSelecting)
               Icon(
                 isSelected ? Icons.check_circle_rounded : Icons.circle_outlined,
@@ -160,6 +175,56 @@ class _NotificationDetailTile extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       child: tile,
     );
+  }
+
+  Future<void> _reply(BuildContext context, WidgetRef ref, String token) async {
+    final l = AppLocalizations.of(context);
+    var draft = '';
+    final text = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        scrollable: true,
+        title: Text(event.title.isEmpty ? event.displayName : event.title),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(event.text, maxLines: 4, overflow: TextOverflow.ellipsis),
+            const SizedBox(height: 14),
+            TextField(
+              autofocus: true,
+              minLines: 1,
+              maxLines: 5,
+              maxLength: 2000,
+              decoration: InputDecoration(hintText: l.smsReplyHint),
+              onChanged: (value) => draft = value,
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: Text(l.commonCancel),
+          ),
+          FilledButton.icon(
+            icon: const Icon(Icons.send_rounded),
+            label: Text(l.liveSend),
+            onPressed: () {
+              if (draft.trim().isNotEmpty) Navigator.pop(ctx, draft.trim());
+            },
+          ),
+        ],
+      ),
+    );
+    if (text == null || !context.mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await ref
+        .read(liveControlsProvider)
+        .reply(event, token, text);
+    if (messenger.mounted) {
+      messenger.showSnackBar(
+        SnackBar(content: Text(actionFeedback(l, result))),
+      );
+    }
   }
 
   String _formatFullTime(DateTime time, BuildContext context) {

@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:mirrorline/core/telephony/telephony_channel.dart';
 
 /// Payload carried by a local notification, so a tap can deep-link the user
 /// to the right place: the calls list, a specific SMS thread, or a
@@ -23,7 +24,14 @@ class NotificationPayload {
   /// use this.
   final String? address;
 
-  const NotificationPayload({required this.type, this.id, this.address});
+  // Delivery hint only. Tapping a notification never replays the alert.
+  final bool silent;
+  const NotificationPayload({
+    required this.type,
+    this.id,
+    this.address,
+    this.silent = false,
+  });
 
   String? encode() {
     return jsonEncode({
@@ -78,6 +86,40 @@ class NotificationRouter {
 }
 
 class NotificationService {
+  static const calls = AndroidNotificationChannel(
+    'ml_calls',
+    'Aramalar / Calls',
+    importance: Importance.max,
+    sound: UriAndroidNotificationSound('content://settings/system/ringtone'),
+    audioAttributesUsage: AudioAttributesUsage.notificationRingtone,
+  );
+  static const sms = AndroidNotificationChannel(
+    'ml_sms',
+    'SMS',
+    importance: Importance.high,
+  );
+  static const messages = AndroidNotificationChannel(
+    'ml_messages',
+    'Uygulama bildirimleri / App notifications',
+    importance: Importance.high,
+  );
+
+  static AndroidNotificationChannel channel(String? type) => switch (type) {
+    'call' => calls,
+    'sms' => sms,
+    _ => messages,
+  };
+
+  static Future<bool> openSound(String type) async {
+    final target = channel(type);
+    await _plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >()
+        ?.createNotificationChannel(target);
+    return TelephonyChannel.invokeAction('openSoundChannel', {'id': target.id});
+  }
+
   static final FlutterLocalNotificationsPlugin _plugin =
       FlutterLocalNotificationsPlugin();
 
@@ -112,17 +154,24 @@ class NotificationService {
     required String body,
     NotificationPayload? payload,
   }) async {
-    const androidDetails = AndroidNotificationDetails(
-      'mirrorline_channel',
-      'MirrorLine Notifications',
-      channelDescription: 'Incoming calls and SMS sync notifications',
-      importance: Importance.max,
+    final target = channel(payload?.type);
+    final androidDetails = AndroidNotificationDetails(
+      target.id,
+      target.name,
+      importance: target.importance,
+      sound: target.sound,
+      audioAttributesUsage: target.audioAttributesUsage,
+      onlyAlertOnce: payload?.type == 'call',
+      silent: payload?.silent ?? false,
+      category: payload?.type == 'call'
+          ? AndroidNotificationCategory.call
+          : AndroidNotificationCategory.message,
       priority: Priority.high,
       showWhen: true,
     );
 
     const iosDetails = DarwinNotificationDetails();
-    const details = NotificationDetails(
+    final details = NotificationDetails(
       android: androidDetails,
       iOS: iosDetails,
     );

@@ -12,10 +12,12 @@ import android.os.Handler
 import android.os.Looper
 import android.telecom.TelecomManager
 import android.telephony.SmsManager
-import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import io.github.yildizib.mirrorline.voice.Voice
+import io.github.yildizib.mirrorline.voice.Desktop
+import io.github.yildizib.mirrorline.voice.Hotspot
 import java.lang.ref.WeakReference
 import java.net.Inet4Address
 
@@ -71,14 +73,10 @@ object MirrorLineChannel {
         }
     }.toTypedArray()
 
-    // Requested alongside the required ones (one combined system dialog),
-    // but never gates hasAllPermissions()/startMirrorService(): contact
-    // name resolution (see ContactResolver) is a nice-to-have, not
-    // required for call/SMS mirroring to work.
-    private val optionalPermissions = arrayOf(Manifest.permission.READ_CONTACTS)
 
     fun setActivity(activity: MainActivity?) {
         activityRef = if (activity != null) WeakReference(activity) else null
+        Voice.setForeground(activity != null)
     }
 
     fun attach(context: Context, engine: FlutterEngine) {
@@ -86,9 +84,28 @@ object MirrorLineChannel {
         val appContext = context.applicationContext
         val methodChannel = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME)
         channel = methodChannel
+        Voice.init(appContext, methodChannel)
+        Desktop.init(appContext, methodChannel)
 
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
+                "deskRun" -> {
+                    Desktop.run(call.argument<String>("binding").orEmpty())
+                    result.success(true)
+                }
+                "deskStatus" -> result.success(Desktop.status())
+                "deskAccess" -> result.success(Desktop.setAccess(call.argument<String>("access")?.toIntOrNull() ?: -1))
+                "deskPair" -> result.success(Desktop.pair(call.argument<String>("access")?.toIntOrNull() ?: 0))
+                "deskForget" -> { Desktop.forget(); result.success(true) }
+                "deskCancel" -> { Desktop.cancel(); result.success(true) }
+                "deskSend" -> result.success(Desktop.send(
+                    call.argument<String>("type").orEmpty(),call.argument<String>("payload").orEmpty()))
+                "deskCurrent" -> result.success(Desktop.current(call.argument<String>("sid").orEmpty()))
+                "deskHistory" -> Desktop.history(call.argument<String>("sid").orEmpty(),
+                    call.argument<String>("type").orEmpty(),call.argument<String>("payload").orEmpty(), result)
+                "deskAccept" -> result.success(Desktop.accept(
+                    call.argument<String>("sid").orEmpty(),call.argument<String>("id").orEmpty(),
+                    call.argument<String>("tag").orEmpty()))
                 "startListening", "startService" -> {
                     ensureAndStart(appContext)
                     result.success(null)
@@ -98,6 +115,42 @@ object MirrorLineChannel {
                     result.success(null)
                 }
                 "rejectCall" -> result.success(rejectCall(appContext))
+                "answerCellular" -> result.success(answerCellular(appContext))
+                "voiceAuthorize" -> Voice.authorize(result)
+                "setupStatus" -> result.success(Setup.status(appContext, call.argument<String>("role") == "source"))
+                "setupOpen" -> result.success(Setup.open(appContext, call.argument<String>("page").orEmpty()))
+                "voiceStandby" -> result.success(PairedService.setEnabled(
+                    appContext, call.argument<String>("enabled") == "true"))
+                "voiceAuthorized" -> result.success(Voice.authorized())
+                "voiceWatch" -> result.success(Voice.watchService(call.argument<String>("enabled") == "true"))
+                "voiceIncoming" -> result.success(Voice.incoming(
+                    call.argument<String>("id").orEmpty(),
+                    call.argument<String>("title").orEmpty(),
+                    call.argument<String>("notificationId")?.toIntOrNull() ?: 0
+                ))
+                "voiceAnswer" -> result.success(Voice.openAnswer(call.argument<String>("id").orEmpty()))
+                "voiceFullScreen" -> result.success(Voice.openFullScreenSettings())
+                "voiceConnect" -> result.success(Voice.connect(
+                    call.argument<String>("id").orEmpty(),
+                    call.argument<String>("offer").orEmpty(),
+                    call.argument<String>("sharedOnly")=="true",
+                    call.argument<String>("controlPeer").orEmpty()
+                ))
+                "voiceStatus" -> {
+                    Voice.status(call.argument<String>("id").orEmpty(), call.argument<String>("status").orEmpty())
+                    result.success(true)
+                }
+                "voiceReset" -> { Voice.reset(); result.success(true) }
+                "replyToNotification" -> result.success(
+                    MirrorLineNotificationListener.reply(
+                        call.argument<String>("packageName").orEmpty(),
+                        call.argument<String>("token").orEmpty(),
+                        call.argument<String>("text").orEmpty()
+                    )
+                )
+                "openSoundChannel" -> result.success(
+                    openSoundChannel(appContext, call.argument<String>("id").orEmpty())
+                )
                 "sendSms" -> {
                     val address = call.argument<String>("address") ?: ""
                     val body = call.argument<String>("body") ?: ""
@@ -109,6 +162,7 @@ object MirrorLineChannel {
                     }
                 }
                 "getLocalIp" -> result.success(getLocalIp(appContext))
+                "getWifiRoute" -> result.success(getWifiRoute(appContext))
                 "isNotificationListenerEnabled" -> result.success(isNotificationListenerEnabled(appContext))
                 "openNotificationListenerSettings" -> {
                     openNotificationListenerSettings(appContext)
@@ -224,10 +278,7 @@ object MirrorLineChannel {
             startMirrorService(context)
             return
         }
-        // Requesting runtime permissions requires a live Activity. If none
-        // is currently resumed (e.g. this is a headless restart with no
-        // UI), there's nothing to do until the user opens the app once.
-        activityRef?.get()?.let { requestTelephonyPermissions(it) }
+        // Only the visible setup screen requests missing permissions.
     }
 
     private fun startMirrorService(context: Context) {
@@ -243,18 +294,6 @@ object MirrorLineChannel {
         context.stopService(Intent(context, MirrorLineService::class.java))
     }
 
-    private fun requestTelephonyPermissions(activity: MainActivity) {
-        val missing = (requiredPermissions.toList() + optionalPermissions.toList()).filter {
-            ContextCompat.checkSelfPermission(activity, it) != PackageManager.PERMISSION_GRANTED
-        }
-        if (missing.isNotEmpty()) {
-            ActivityCompat.requestPermissions(
-                activity,
-                missing.toTypedArray(),
-                TELEPHONY_PERMISSIONS_REQUEST_CODE
-            )
-        }
-    }
 
     private fun sendSms(context: Context, address: String, body: String) {
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.SEND_SMS)
@@ -281,7 +320,36 @@ object MirrorLineChannel {
         }
     }
 
+    private fun openSoundChannel(context: Context, id: String): Boolean {
+        if (Build.VERSION.SDK_INT < 26 || id !in setOf("ml_calls", "ml_sms", "ml_messages")) return false
+        return runCatching {
+            val intent = Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, context.packageName)
+                .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, id)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            context.startActivity(intent)
+            true
+        }.getOrDefault(false)
+    }
+
+    // This controls Telecom on the SIM phone. It never redirects the audio.
+    @Suppress("DEPRECATION")
+    private fun answerCellular(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < 26 ||
+            ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
+                != PackageManager.PERMISSION_GRANTED) return false
+        return runCatching {
+            val phone = context.getSystemService(android.telephony.TelephonyManager::class.java)
+            if (phone.callState != android.telephony.TelephonyManager.CALL_STATE_RINGING) return false
+            context.getSystemService(TelecomManager::class.java)
+                .acceptRingingCall(android.telecom.VideoProfile.STATE_AUDIO_ONLY)
+            true
+        }.getOrDefault(false)
+    }
+
     private fun rejectCall(context: Context): Boolean {
+        if (runCatching { context.getSystemService(android.telephony.TelephonyManager::class.java).callState }
+                .getOrNull() != android.telephony.TelephonyManager.CALL_STATE_RINGING) return false
         if (ContextCompat.checkSelfPermission(context, Manifest.permission.ANSWER_PHONE_CALLS)
             != PackageManager.PERMISSION_GRANTED
         ) {
@@ -313,18 +381,36 @@ object MirrorLineChannel {
         }
     }
 
-    /**
-     * Returns the IPv4 address of the active LAN network.
-     *
-     * Prefers the WiFi network (so a simultaneously active mobile data
-     * connection does not yield a carrier IP). Falls back to the active
-     * network's link properties. Uses ConnectivityManager/LinkProperties,
-     * which is the reliable way to get the real address on Android
-     * (dart:io's NetworkInterface.list is unreliable here).
-     */
+    // Only the local Wi-Fi default route can lead to a phone hosting the AP.
+    // A hotspot can carry local traffic even without validated Internet.
+    private fun getWifiRoute(context: Context): Map<String, String>? {
+        val cm = context.getSystemService(ConnectivityManager::class.java) ?: return null
+        try {
+            for (network in cm.allNetworks) {
+                val caps = cm.getNetworkCapabilities(network) ?: continue
+                if (!caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) ||
+                    caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) continue
+                val link = cm.getLinkProperties(network) ?: continue
+                val gateway = link.routes.firstOrNull {
+                    it.isDefaultRoute && it.gateway is Inet4Address && it.gateway?.isSiteLocalAddress == true
+                }?.gateway?.hostAddress ?: continue
+                val local = link.linkAddresses.firstOrNull {
+                    it.address is Inet4Address && it.address.isSiteLocalAddress
+                } ?: continue
+                return mapOf("local" to (local.address.hostAddress ?: continue),
+                    "gateway" to gateway, "prefix" to local.prefixLength.toString())
+            }
+        } catch (_: SecurityException) {
+            // The existing peer discovery paths remain available.
+        }
+        return null
+    }
+
+    // Prefer a downstream AP over the SIM's mobile data address.
     private fun getLocalIp(context: Context): String? {
         return try {
             val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+            Hotspot.local(cm, null)?.hostAddress?.let { return it }
 
             fun ipOf(props: android.net.LinkProperties?): String? =
                 props?.linkAddresses
@@ -337,7 +423,7 @@ object MirrorLineChannel {
             cm.allNetworks.forEach { network ->
                 val caps = cm.getNetworkCapabilities(network) ?: return@forEach
                 if (caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI) &&
-                    caps.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED)
+                    !caps.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)
                 ) {
                     val ip = ipOf(cm.getLinkProperties(network))
                     if (ip != null) return ip

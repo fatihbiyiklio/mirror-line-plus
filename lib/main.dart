@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:mirrorline/shared/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:logger/logger.dart';
 import 'package:mirrorline/app.dart';
@@ -13,8 +13,6 @@ void main() async {
     Logger().e('NotificationService init failed: $e');
   }
 
-  // Notification permission is requested from HomeScreen after its first
-  // frame, not here -- so the user sees the splash screen and app UI
-  // before any system permission dialog pops up.
+  // Role-specific permission requests are initiated from the setup screen.
   runApp(const ProviderScope(child: MirrorLineApp()));
 }
