@@ -44,17 +44,22 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     return title != '' ? title : 'Bilinmeyen numara';
   }
 
+  Future<void> _checkStorage() async {
+    const key = 'mirrorline.storage.check';
+    await _storage.write(key: key, value: 'test');
+    final result = await _storage.read(key: key);
+    await _storage.delete(key: key);
+    if (result != 'test' || await _storage.read(key: key) != null) {
+      throw StateError('Keychain');
+    }
+  }
+
   Future<void> start() async {
     WidgetsBinding.instance.addObserver(this);
     _bridge.setMethodCallHandler(_nativeEvent);
     try {
       if (const bool.fromEnvironment('ML_SIM_CHECK')) {
-        const key = 'mirrorline.simulator.check';
-        await _storage.write(key: key, value: 'test');
-        final result = await _storage.read(key: key);
-        await _storage.delete(key: key);
-        if (result != 'test' || await _storage.read(key: key) != null)
-          throw StateError('Keychain');
+        await _checkStorage();
         debugPrint('MirrorLine simulator storage OK');
       }
       final saved = await _storage.read(key: _linkKey);
@@ -136,7 +141,12 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     notifyListeners();
     SecureSocket? socket;
+    var checkingStorage = invitation != null;
     try {
+      if (checkingStorage) {
+        await _checkStorage();
+        checkingStorage = false;
+      }
       String? host;
       Future<void> tryAddresses(Iterable<String> addresses) async {
         for (final ip in addresses.where(localIP).take(6)) {
@@ -185,7 +195,12 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
       if (epoch != _generation) return;
       final saved = link.remember(host!);
       if (invitation != null || host != link.hosts.first) {
+        checkingStorage = true;
         await _storage.write(key: _linkKey, value: saved);
+        if (await _storage.read(key: _linkKey) != saved) {
+          throw StateError('Keychain');
+        }
+        checkingStorage = false;
       }
       if (epoch != _generation) return;
       _link = PhoneLink.parse(saved, saved: true);
@@ -263,7 +278,9 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
       }
     } catch (_) {
       if (epoch == _generation) {
-        error = paired
+        error = checkingStorage
+            ? 'Eşleşme güvenli olarak saklanamadı. iPhone’un kilidini açıp tekrar dene.'
+            : paired
             ? 'Bağlantı kesildi. Aynı Wi-Fi ağında yeniden denenecek.'
             : 'Eşleşme tamamlanmadı. Yerel ağ iznini ve QR kodunun süresini kontrol et.';
       }

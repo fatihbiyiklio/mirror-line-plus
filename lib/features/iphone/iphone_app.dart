@@ -222,21 +222,26 @@ class _Home extends State<IphoneHome> {
                         ? (phone.feed.complete ? 'Eşitlendi' : 'Eşitleniyor…')
                         : 'Bağlantı bekleniyor',
                   ),
-                  trailing: IconButton(
-                    tooltip: phone.online
-                        ? 'Bağlantı ayarları'
-                        : 'Yeniden bağlan',
-                    onPressed: phone.joining
-                        ? null
-                        : phone.online
-                        ? () => setState(() => tab = 4)
-                        : () => phone.connect(),
-                    icon: Icon(
-                      phone.online
-                          ? Icons.chevron_right_rounded
-                          : Icons.refresh_rounded,
-                    ),
-                  ),
+                  trailing: tab == 4 && phone.online
+                      ? const Icon(
+                          Icons.check_circle_rounded,
+                          color: Color(0xff22b65c),
+                        )
+                      : IconButton(
+                          tooltip: phone.online
+                              ? 'Bağlantı ayarları'
+                              : 'Yeniden bağlan',
+                          onPressed: phone.joining
+                              ? null
+                              : phone.online
+                              ? () => setState(() => tab = 4)
+                              : () => phone.connect(),
+                          icon: Icon(
+                            phone.online
+                                ? Icons.chevron_right_rounded
+                                : Icons.refresh_rounded,
+                          ),
+                        ),
                 ),
               ),
               const SizedBox(height: 18),

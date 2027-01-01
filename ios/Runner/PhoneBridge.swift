@@ -2,6 +2,7 @@ import AVFoundation
 import CallKit
 import Flutter
 import Foundation
+import Network
 
 // Bonjour only supplies candidates. Dart validates the paired certificate
 // before sending credentials or handling any data from a discovered address.
@@ -14,10 +15,23 @@ private final class Discovery: NSObject, NetServiceBrowserDelegate, NetServiceDe
   func search(_ result: @escaping FlutterResult) {
     guard reply == nil else { result([String]()); return }
     reply = result
+    // A mobile hotspot can filter multicast. Its Wi-Fi gateway is a
+    // candidate, never a trusted endpoint. Do not probe an entire subnet.
+    let monitor = NWPathMonitor(requiredInterfaceType: .wifi)
+    monitor.pathUpdateHandler = { [weak self] path in
+      guard let self = self, self.reply != nil else { return }
+      for endpoint in path.gateways {
+        if case let .hostPort(.ipv4(address), _) = endpoint {
+          self.found.insert(address.rawValue.map { String($0) }.joined(separator: "."))
+        }
+      }
+    }
+    monitor.start(queue: .main)
     browser.delegate = self
     browser.searchForServices(ofType: "_mirrorline._tcp.", inDomain: "local.")
     DispatchQueue.main.asyncAfter(deadline: .now() + 3) { [weak self] in
       guard let self = self else { return }
+      monitor.cancel()
       self.browser.stop()
       self.services.forEach { $0.stop() }
       self.services.removeAll()
