@@ -34,6 +34,7 @@ public final class Voice {
     private static volatile Session current;
     private static volatile long generation;
     private static volatile boolean phoneRinging;
+    static boolean isPhoneRinging(){return phoneRinging;}
     private static MethodChannel.Result permission;
     private static final int GRANT=6381;
     private static final int STARTUP=681033;

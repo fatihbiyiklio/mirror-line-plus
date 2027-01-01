@@ -8,9 +8,14 @@
 2. Android’de **Ayarlar → iPhone bağlantısı** bölümünden izinleri seçin. SMS izni doğrulama kodlarını da açar. Uygulama bildirimleri başlangıçta kapalıdır.
 3. **QR kodu oluştur** seçeneğine dokunun. iPhone’da **QR Tara** ile kodu okutun. Altı karakter iki ekranda aynıysa Android’den onaylayın. Eşleşme bilgisi iPhone’un Anahtar Zinciri’nde tutulur.
 4. Çağrıları denemek için Android’de Shizuku’yu yetkilendirin. iPhone’da mikrofon izni verin ve uygulamayı açık tutun. Paylaşımlı ses modunda Android’in mikrofonu ve ahizesi açık kalabilir.
-5. Ödünç iPhone’u geri vermeden önce eşleşmeyi iki cihazdan da kaldırın. Yanıt yetkileri ve görüşme sesi saklanmaz. Şifreli önbellek temizlendiğinde geçmiş Android’den tekrar alınır.
+5. Kilit ekranı denemesi için her iki uygulamada **Bluetooth ile uyandır** seçeneğini açın. Android’de **Yakındaki cihazlar**, iPhone’da Bluetooth ve bildirim erişimine izin verin. Android’de **iPhone bağlı** yazınca iPhone’u kilitleyin ve **Test uyarısı gönder** seçeneğine dokunun.
+6. Ödünç iPhone’u geri vermeden önce eşleşmeyi iki cihazdan da kaldırın. Yanıt yetkileri ve görüşme sesi saklanmaz. Şifreli önbellek temizlendiğinde geçmiş Android’den tekrar alınır.
 
-Kilitliyken yeni çağrı ve bildirim teslimi garanti edilmez. Prototip APNs veya harici sunucu kullanmaz. Gerçek cihazda çift yönlü ses, hotspot ve kilit ekranı denemeleri henüz yapılmadı. Windows ve iPhone ayrı oturumlar kullanır.
+Bluetooth özelliği varsayılan olarak kapalıdır. BLE üzerinden yalnızca kimliği doğrulanan bir sinyal gider. iPhone sinyali eşleşmiş Android telefona Wi-Fi üzerinden sorar ve yalnızca hâlâ çalan aramalar için CallKit’i açar. Mesaj ve bildirimlerin kilit ekranı uyarıları içerik göstermez. Telefonlar yakın olmalı ve yerel ağ bağlantısı sürmelidir. Uygulamayı zorla kapatmayın. [iOS arka plan kısıtları](https://developer.apple.com/documentation/technotes/tn3115-bluetooth-state-restoration-app-relaunch-rules) nedeniyle kilitliyken teslim garantisi yoktur. Prototip APNs veya harici sunucu kullanmaz. Gerçek cihazda çift yönlü ses, hotspot ve kilit ekranı denemeleri henüz yapılmadı. Windows ve iPhone ayrı oturumlar kullanır.
+
+**Windows üzerinden deneme** · GitHub Actions cihaz derlemesindeki `iphone-device-unsigned` arşivi bir gün saklanır. İçindeki arm64 IPA kurulmadan önce kişisel bir Apple hesabıyla imzalanmalıdır. Windows’ta [Sideloadly](https://sideloadly.io/) gibi bir üçüncü taraf aracı kullanabilirsiniz. Hesap bilgilerinizi proje ekibiyle veya GitHub’la paylaşmayın. [Ücretsiz profil](https://developer.apple.com/help/account/basics/about-your-developer-account/) yedi gün geçerlidir. Kurulum ve imza yenileme internet gerektirir.
+
+**Android deneme paketi** · Android klasöründe Gradle ile `:app:assembleRelease -PiphoneTrial=true -Ptarget-platform=android-arm64` çalıştırıldığında ayrı uygulama kimliğine sahip, yerel test anahtarıyla imzalı **MirrorLine iPhone Test** üretilir. Aynı telefonda iki kaynak hizmetini eşzamanlı kullanmayın. Aktif sürümü kaldırmadan deneme boyunca geçici olarak durdurun.
 
 **Geliştiriciler için** · `flutter pub get`, `flutter test test/iphone_test.dart` ve macOS’ta `flutter build ios --simulator --debug` komutlarıyla deneyebilirsiniz. CI’da kullanılan `ML_SIM_CHECK` yalnızca simülatörde örnek bir Anahtar Zinciri kaydı oluşturur, okur ve siler.
 

@@ -148,6 +148,7 @@ final class PhoneBridge: NSObject, CXProviderDelegate {
   private let provider: CXProvider
   private let controller = CXCallController()
   private let discovery = Discovery()
+  private let wake: WakeCentral
   private var uuid: UUID?
   private var identifier: String?
   private var voice: VoiceIO?
@@ -156,6 +157,7 @@ final class PhoneBridge: NSObject, CXProviderDelegate {
 
   init(messenger: FlutterBinaryMessenger) {
     channel = FlutterMethodChannel(name: "mirrorline/iphone", binaryMessenger: messenger)
+    wake = WakeCentral(channel)
     let config = CXProviderConfiguration()
     config.supportedHandleTypes = [.generic]
     config.maximumCallGroups = 1
@@ -170,6 +172,13 @@ final class PhoneBridge: NSObject, CXProviderDelegate {
   private func handle(_ call: FlutterMethodCall, _ result: @escaping FlutterResult) {
     let session = AVAudioSession.sharedInstance()
     switch call.method {
+    case "wakeEnabled": result(wake.enabled)
+    case "wakeConfigure":
+      wake.configure(call.arguments as? [String: Any] ?? [:])
+      result(wake.enabled)
+    case "wakeNotice":
+      wake.notice(call.arguments as? String ?? "")
+      result(nil)
     case "discover": discovery.search(result)
     case "permission":
       session.requestRecordPermission { granted in DispatchQueue.main.async { result(granted) } }

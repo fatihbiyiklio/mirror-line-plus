@@ -44,6 +44,78 @@ public final class Desktop {
     private final int port;
     private final PhoneDiscovery bonjour=new PhoneDiscovery();
     private String candidate="",approved="";
+    private final WakeGatt wake=new WakeGatt();
+    private final WakeEvents alerts=new WakeEvents();
+    private JSONObject latestCall;
+    private void syncWake(){
+        if(!iphone)return;
+        String saved=prefs.getString("wakeKey","");
+        byte[] key=paired()&&access!=0&&prefs.getBoolean("wake",false)&&!saved.isEmpty()
+            ?android.util.Base64.decode(saved,android.util.Base64.NO_WRAP):null;
+        wake.configure(app,key);
+    }
+    public synchronized boolean setWake(boolean enabled){
+        if(!iphone||!paired()||(enabled&&(access==0||prefs.getString("wakeKey","").isEmpty())))return false;
+        prefs.edit().putBoolean("wake",enabled).apply();
+        if(!enabled)alerts.disable();
+        syncWake();
+        return true;
+    }
+    public synchronized boolean testWake(){
+        if(!iphone||!paired()||!wake.ready||access==0||!prefs.getBoolean("wake",false))return false;
+        pulse("test","",7);return true;
+    }
+    private void pulse(String kind,String id,int grant){
+        if(!wake.ready||!prefs.getBoolean("wake",false))return;
+        byte[] nonce=WakeGatt.nonce();
+        alerts.offer(hex(nonce),kind,id,grant,SystemClock.elapsedRealtime());
+        wake.pulse(nonce);
+    }
+    private void track(String type,String raw){
+        try{
+            JSONObject data=new JSONObject(raw);
+            String id=data.optString("id");
+            if(type.endsWith("_delete")){
+                org.json.JSONArray ids=data.getJSONArray("ids");
+                for(int i=0;i<ids.length();i++)alerts.deleted(ids.getString(i));
+            }else if(!id.isEmpty()){
+                switch(type){
+                    case "call_incoming":
+                        alerts.ring(id,SystemClock.elapsedRealtime());latestCall=data;
+                        pulse("call",id,CALL);break;
+                    case "call_info":
+                        if(latestCall!=null&&id.equals(latestCall.optString("id"))){
+                            for(String field:new String[]{"number","contact_name"})
+                                if(data.has(field))latestCall.put(field,data.getString(field));
+                        }break;
+                    case "call_status":
+                        alerts.end(id);
+                        if(latestCall!=null&&id.equals(latestCall.optString("id")))latestCall=null;
+                        pulse("end",id,CALL);break;
+                    case "sms_incoming":pulse("sms",id,SMS);break;
+                    case "notification_mirrored":pulse("note",id,NOTES);break;
+                }
+            }
+        }catch(Exception ignored){}
+    }
+    // A BLE signal never authorizes an action. Re-check the live state inside
+    // the authenticated TLS session, including when iOS resumes a stale socket.
+    private void checkWake(SSLSocket socket,JSONObject req)throws Exception{
+        String signal=req.optString("signal");
+        String kind="",id="";
+        if(req.optString("op").equals("checkRing")){
+            id=req.optString("id");
+            if((access&CALL)!=0&&alerts.ringing(id,SystemClock.elapsedRealtime(),Voice.isPhoneRinging()))kind="call";
+        }else if(prefs.getBoolean("wake",false)){
+            WakeEvents.Event e=alerts.take(signal,access,SystemClock.elapsedRealtime(),Voice.isPhoneRinging());
+            if(e!=null){kind=e.kind;id=e.id;}
+        }
+        JSONObject answer=new JSONObject().put("type","wake_result").put("signal",signal)
+            .put("kind",kind).put("id",id);
+        if(kind.equals("call")&&latestCall!=null&&id.equals(latestCall.optString("id")))
+            answer.put("call",latestCall);
+        enqueue(socket,answer.toString());
+    }
     private Endpoint(boolean iphone,int port){this.iphone=iphone;this.port=port;}
     public synchronized boolean voiceEnabled(){return paired()&&(access&CALL)!=0;}
     final int CALL=1,SMS=2,NOTES=4;
@@ -126,12 +198,14 @@ public final class Desktop {
             owner=binding;code="";failure="";
             if(!owner.isEmpty() && !owner.equals(prefs.getString("owner","")))prefs.edit().clear().apply();
             access=paired()?prefs.getInt("access",0):0;
+            alerts.clear();latestCall=null;syncWake();
         }
         start();
     }
     public synchronized void forget(){
         code="";access=0;failure="";
         prefs.edit().clear().apply();
+        alerts.clear();latestCall=null;syncWake();
         clearSession();stopListener();inbox.clear();
     }
     // Only an explicit action in the local Android settings can change grants.
@@ -140,6 +214,7 @@ public final class Desktop {
         if(access==mask)return true;
         if(!prefs.edit().putInt("access",mask).commit())return false;
         access=mask;
+        alerts.clear();latestCall=null;syncWake();
         if((mask&SMS)==0)inbox.removeIf(body->body.startsWith("{\"type\":\"sms_"));
         if((mask&NOTES)==0)inbox.removeIf(body->body.startsWith("{\"type\":\"notification_"));
         // Reauthenticate with the existing pairing so older clients also
@@ -201,6 +276,12 @@ public final class Desktop {
         map.put("paired",paired());map.put("online",control!=null);
         map.put("active",!owner.isEmpty());map.put("access",access);
         map.put("error",failure);
+        if(iphone){
+            map.put("wake",prefs.getBoolean("wake",false));
+            map.put("wakeReady",wake.ready);
+            map.put("wakeState",wake.state);
+            map.put("wakeCapable",!prefs.getString("wakeKey","").isEmpty());
+        }
         if(!code.isEmpty()){
             map.put("generating",true);
             map.put("left",Math.max(0,(expires-now+999)/1000));
@@ -343,6 +424,7 @@ public final class Desktop {
     }
     public synchronized boolean send(String type,String payload){
         if(!paired()||(category(type)&access)==0||payload.length()>64000)return false;
+        if(iphone)track(type,payload);
         if(type.equals("notification_mirrored")||type.endsWith("_delete"))
             log(type+(control==null?" offline":" forwarded"));
         if(type.equals("call_status")&&waiting!=null){
@@ -501,12 +583,17 @@ public final class Desktop {
                     event(first,session);return;
                 }
                 if(!op.equals("open")&&!op.equals("pair"))return;
+                if(iphone&&prefs.getString("wakeKey","").isEmpty()){
+                    prefs.edit().putString("wakeKey",android.util.Base64.encodeToString(
+                        WakeGatt.keyFor(token),android.util.Base64.NO_WRAP)).apply();
+                    syncWake();
+                }
                 if(control!=null)clearSession();
                 log("authenticated");control=s;sid=session=(iphone?"i":"")+Integer.toString(++sequence);
                 connectionChanged();
                 boolean sync=first.optInt("history")==1;
                 enqueue(s,new JSONObject().put("type","ready").put("access",access)
-                        .put("phoneName",phoneName()).put("history",1).toString());
+                        .put("phoneName",phoneName()).put("history",1).put("wakeVersion",iphone?1:0).toString());
                 if(sync){
                     inbox.clear();
                     replayDeletes(s);
@@ -524,6 +611,9 @@ public final class Desktop {
                 synchronized(this){
                     if(control!=s)return;
                     String action=request.optString("op");
+                    if(iphone&&("wake".equals(action)||"checkRing".equals(action))){
+                        checkWake(s,request);continue;
+                    }
                     if("ping".equals(action)){enqueue(s,"{\"type\":\"pong\"}");continue;}
                     if("received".equals(action)){
                         String key=request.optString("receipt","");

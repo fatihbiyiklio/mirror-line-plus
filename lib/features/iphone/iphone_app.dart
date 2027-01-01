@@ -281,10 +281,20 @@ class _Home extends State<IphoneHome> {
                   ],
                 ),
               ),
+              const SizedBox(height: 16),
+              Card(
+                child: SwitchListTile.adaptive(
+                  secondary: const Icon(Icons.bluetooth_rounded),
+                  value: phone.wakeEnabled,
+                  onChanged: (enabled) => phone.setWake(enabled),
+                  title: const Text('Bluetooth ile uyandır'),
+                  subtitle: Text(phone.wakeState),
+                ),
+              ),
               const Padding(
                 padding: EdgeInsets.all(14),
                 child: Text(
-                  'Paylaşım izinlerini Android’den yönet. Arama beklerken MirrorLine Plus’ı açık tut. Ekran kilitliyken yeni çağrılar ulaşmayabilir.',
+                  'Deneysel özelliği Android’de iPhone bağlantısı ekranından da aç. İki cihaz aynı Wi-Fi ağında ve Bluetooth menzilinde kalmalı. Uygulamayı zorla kapatma. Kilitliyken uyarılar gecikebilir veya gelmeyebilir.',
                 ),
               ),
               TextButton(

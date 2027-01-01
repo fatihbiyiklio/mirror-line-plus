@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'package:permission_handler/permission_handler.dart';
+import 'package:device_info_plus/device_info_plus.dart';
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' show CupertinoSwitch;
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
@@ -66,7 +68,32 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
     }
   }
 
-  Future<void> act(String op, {int? access}) async {
+  Future<void> wake(bool enabled) async {
+    if (busy) return;
+    if (enabled &&
+        (await DeviceInfoPlugin().androidInfo).version.sdkInt >= 31) {
+      final grants = await [
+        Permission.bluetoothAdvertise,
+        Permission.bluetoothConnect,
+      ].request();
+      if (!mounted) return;
+      if (grants.values.any((status) => !status.isGranted)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Bluetooth için Yakındaki cihazlar izni gerekiyor.'),
+            action: SnackBarAction(
+              label: 'Ayarlar',
+              onPressed: openAppSettings,
+            ),
+          ),
+        );
+        return;
+      }
+    }
+    if (mounted) await act('iosWake', enabled: enabled);
+  }
+
+  Future<void> act(String op, {int? access, bool? enabled}) async {
     if (busy) return;
     if (op == 'iosForget') {
       final yes = await showDialog<bool>(
@@ -94,8 +121,18 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
     final ok = await TelephonyChannel.invokeAction(op, {
       'access': '${access ?? mask}',
       'proof': state['verify'] ?? '',
+      if (enabled != null) 'enabled': enabled.toString(),
     });
     if (!mounted) return;
+    if (ok && op == 'iosWakeTest') {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Sinyal gönderildi. iPhone’daki test sonucunu kontrol et.',
+          ),
+        ),
+      );
+    }
     if (!ok) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -205,6 +242,50 @@ class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
               ],
             ),
           ),
+          if (paired) ...[
+            const SizedBox(height: 16),
+            Card(
+              child: Column(
+                children: [
+                  ListTile(
+                    leading: const Icon(Icons.bluetooth_rounded),
+                    title: const Text('Bluetooth ile uyandır'),
+                    subtitle: Text(
+                      state['wakeCapable'] != true
+                          ? 'Önce iPhone’u bağla.'
+                          : mask == 0
+                          ? 'En az bir paylaşım izni seç.'
+                          : state['wakeState'] ?? 'Kapalı',
+                    ),
+                    trailing: CupertinoSwitch(
+                      value: state['wake'] == true,
+                      onChanged:
+                          busy ||
+                              state['wakeCapable'] != true ||
+                              (mask == 0 && state['wake'] != true)
+                          ? null
+                          : wake,
+                    ),
+                  ),
+                  if (state['wake'] == true)
+                    TextButton.icon(
+                      onPressed: busy || state['wakeReady'] != true
+                          ? null
+                          : () => act('iosWakeTest'),
+                      icon: const Icon(Icons.notifications_none_rounded),
+                      label: const Text('Test uyarısı gönder'),
+                    ),
+                ],
+              ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 10, 12, 0),
+              child: Text(
+                'Deneysel · iPhone’da Ayarlar’dan da aç. Uyarı ve görüşme için aynı Wi-Fi ağına veya bu telefonun erişim noktasına bağlı kal.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
+          ],
           if (mask & 2 != 0)
             const Padding(
               padding: EdgeInsets.fromLTRB(12, 12, 12, 0),

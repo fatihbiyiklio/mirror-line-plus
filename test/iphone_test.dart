@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:mirrorline/core/security/crypto_manager.dart';
 import 'package:mirrorline/features/iphone/history.dart';
+import 'package:mirrorline/features/iphone/wake.dart';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,80 @@ import 'package:mirrorline/features/iphone/wire.dart';
 import 'package:mirrorline/shared/material.dart';
 
 void main() {
+  test('BLE uses a distinct key with the Android test vector', () {
+    expect(
+      base64Encode(bluetoothKey('A' * 64)),
+      'FDzxxFNKYSWE3nuUFFCa80LCa9rkT85pJRvCBvdYR00=',
+    );
+  });
+
+  test(
+    'unconfirmed, expired, repeated and malformed hints never raise an alert',
+    () {
+      final queue = WakeQueue();
+      final feed = Feed();
+      const signal = '0123456789ABCDEF';
+      const notice = {'signal': signal, 'kind': 'sms', 'id': 'a'};
+      expect(queue.offer('invalid', 0), isFalse);
+      expect(queue.resolve(notice, 5, feed, busy: false), '');
+      expect(queue.offer(signal, 10), isTrue);
+      expect(queue.offer(signal, 20), isFalse);
+      expect(queue.resolve(notice, 30, feed, busy: false), 'sms');
+      expect(queue.resolve(notice, 31, feed, busy: false), '');
+      queue.clear();
+      expect(queue.offer(signal, 100), isTrue);
+      expect(queue.resolve(notice, 16100, feed, busy: false), '');
+      for (var i = 0; i < 100; i++) {
+        queue.offer(i.toString().padLeft(16, '0'), 20000);
+      }
+      expect(queue.pending(20100).length, 32);
+    },
+  );
+
+  test(
+    'only a confirmed, still-ringing call may promote a history row once',
+    () {
+      const signal = '0011223344556677';
+      final queue = WakeQueue();
+      final feed = Feed();
+      feed.items['1/a'] = {'id': 'a', 'status': 'ringing'};
+      final Json message = {
+        'signal': signal,
+        'kind': 'call',
+        'id': 'a',
+        'call': <String, dynamic>{'id': 'a', 'contact_name': 'Demo'},
+      };
+      expect(queue.check('a'), isTrue);
+      expect(queue.offer(signal, 100), isTrue);
+      expect(feed.ringing, isNull);
+      expect(queue.resolve(message, 120, feed, busy: false), 'call');
+      expect(feed.ringing, 'a');
+      feed.ringing = null;
+      expect(
+        queue.resolve({...message, 'signal': ''}, 130, feed, busy: false),
+        '',
+      );
+      expect(feed.ringing, isNull);
+      queue.clear();
+      queue.offer(signal, 100);
+      queue.ended('a');
+      expect(queue.resolve(message, 130, feed, busy: false), '');
+      expect(feed.ringing, isNull);
+      queue.clear();
+      queue.check('a');
+      expect(
+        queue.resolve(
+          {...message, 'signal': '', 'kind': ''},
+          130,
+          feed,
+          busy: false,
+        ),
+        '',
+      );
+      expect(feed.ringing, isNull);
+    },
+  );
+
   final pin = 'A' * 64;
   final nonce = 'B' * 64;
   String qr(String host) => jsonEncode({
@@ -240,6 +315,7 @@ void main() {
       }
       expect(stage, 2);
       expect(find.text('iPhone bağlı'), findsOneWidget);
+      expect(find.text('Bluetooth ile uyandır'), findsOneWidget);
       await tester.pumpWidget(const SizedBox());
     },
   );
@@ -267,6 +343,8 @@ void main() {
       await tester.tap(find.text('Ayarlar'));
       await tester.pumpAndSettle();
       expect(find.text('Mikrofonu hazırla'), findsOneWidget);
+      expect(find.text('Bluetooth ile uyandır'), findsOneWidget);
+      expect(demo.wakeEnabled, isFalse);
       demo.ring();
       await tester.pumpAndSettle();
       expect(find.text('Yanıtla'), findsOneWidget);

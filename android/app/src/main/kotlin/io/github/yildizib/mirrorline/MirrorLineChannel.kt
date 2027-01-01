@@ -90,6 +90,8 @@ object MirrorLineChannel {
         methodChannel.setMethodCallHandler { call, result ->
             when (call.method) {
                 "iosRun" -> { Desktop.ios.run(call.argument<String>("binding").orEmpty()); result.success(true) }
+                "iosWake" -> result.success(Desktop.ios.setWake(call.argument<String>("enabled") == "true"))
+                "iosWakeTest" -> result.success(Desktop.ios.testWake())
                 "iosStatus" -> result.success(Desktop.ios.status())
                 "iosPair" -> result.success(Desktop.ios.pair(call.argument<String>("access")?.toIntOrNull() ?: 0))
                 "iosApprove" -> result.success(Desktop.ios.approve(call.argument<String>("proof").orEmpty()))

@@ -7,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:mirrorline/features/iphone/wire.dart';
 import 'package:mirrorline/features/iphone/history.dart';
+import 'package:mirrorline/features/iphone/wake.dart';
 
 const _bridge = MethodChannel('mirrorline/iphone');
 const _storage = FlutterSecureStorage(
@@ -43,6 +44,64 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     final row = feed.items['1/$currentCall'];
     final title = row?['title'] ?? '';
     return title != '' ? title : 'Bilinmeyen numara';
+  }
+
+  final _wakes = WakeQueue();
+  Timer? _probe;
+  bool wakeEnabled = false;
+  String wakeState = 'Kapalı';
+  int get _now => DateTime.now().millisecondsSinceEpoch;
+  bool get _pending => wakeEnabled && _wakes.pending(_now).isNotEmpty;
+
+  Future<void> setWake(bool enabled, {bool ask = true}) async {
+    if (enabled && !paired) return;
+    if (!enabled) {
+      _probe?.cancel();
+      _wakes.clear();
+    }
+    wakeEnabled = enabled;
+    wakeState = enabled ? 'Bluetooth bekleniyor…' : 'Kapalı';
+    if (!_disposed) notifyListeners();
+    try {
+      wakeEnabled =
+          await _bridge.invokeMethod<bool>('wakeConfigure', {
+            'enabled': enabled,
+            'ask': ask,
+            if (enabled) 'key': bluetoothKey(_link!.token),
+          }) ??
+          false;
+    } on PlatformException {
+      wakeEnabled = false;
+      wakeState = 'Bluetooth başlatılamadı.';
+    }
+    if (!_disposed) notifyListeners();
+  }
+
+  void _flushWakes([String? signal]) {
+    if (!_pending || _disposed || !paired) return;
+    if (!online) {
+      if (!joining) unawaited(connect());
+      return;
+    }
+    try {
+      for (final id in signal == null ? _wakes.pending(_now) : [signal]) {
+        _send({'op': 'wake', 'signal': id});
+      }
+    } on IOException {
+      // The socket may have gone stale while the app was suspended.
+    }
+    if (_probe?.isActive == true) return;
+    final first = _wakes.pending(_now).firstOrNull;
+    _probe = Timer(const Duration(milliseconds: 1400), () {
+      if (!_pending || _disposed || currentCall != null) return;
+      if (!_wakes.pending(_now).contains(first)) {
+        _flushWakes();
+        return;
+      }
+      _generation++;
+      _reset();
+      unawaited(connect());
+    });
   }
 
   Future<void> _checkStorage() async {
@@ -92,6 +151,11 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     loading = false;
     notifyListeners();
     if (paired) unawaited(connect());
+    if (paired &&
+        await _bridge.invokeMethod<bool>('wakeEnabled') == true &&
+        !_disposed) {
+      await setWake(true, ask: false);
+    }
   }
 
   @override
@@ -226,13 +290,38 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
       _ping = Timer.periodic(const Duration(seconds: 12), (_) {
         if (online && epoch == _generation) _send({'op': 'ping'});
       });
+      _flushWakes();
       while (epoch == _generation) {
         final message = await input.message().timeout(
           const Duration(seconds: 36),
         );
         if (epoch != _generation) break;
         final last = feed.ringing;
-        feed.update(message);
+        if (message['type'] == 'wake_result') {
+          final kind = _wakes.resolve(
+            message,
+            _now,
+            feed,
+            busy: currentCall != null,
+          );
+          if (!_pending) _probe?.cancel();
+          if (kind == 'test') {
+            wakeState = 'Test başarılı · Bluetooth ve Wi-Fi bağlı';
+          }
+          if (wakeEnabled && const {'sms', 'note', 'test'}.contains(kind)) {
+            unawaited(_bridge.invokeMethod<void>('wakeNotice', kind));
+          }
+        } else if (wakeEnabled &&
+            hello['wakeVersion'] == 1 &&
+            message['type'] == 'call_incoming') {
+          final id = message['data']['id'] as String;
+          if (_wakes.check(id)) _send({'op': 'checkRing', 'id': id});
+        } else {
+          if (message['type'] == 'call_status') {
+            _wakes.ended(message['data']['id']);
+          }
+          feed.update(message);
+        }
         if (message['receipt'] != null) {
           _send({'op': 'received', 'receipt': message['receipt']});
         }
@@ -294,8 +383,8 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
         _reset();
         notifyListeners();
         if (paired) {
-          _retry = Timer(const Duration(seconds: 6), () {
-            if (_foreground) unawaited(connect());
+          _retry = Timer(Duration(seconds: _pending ? 1 : 6), () {
+            if (_foreground || _pending) unawaited(connect());
           });
         }
       }
@@ -318,6 +407,7 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     if (_save?.isActive == true) _saveHistory();
     _control?.destroy();
     _control = null;
+    _probe?.cancel();
     _ping?.cancel();
     _retry?.cancel();
     joining = false;
@@ -332,6 +422,7 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     _generation++;
     _reset();
     _link = null;
+    await setWake(false);
     feed = Feed();
     access = 0;
     error = null;
@@ -366,6 +457,26 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
 
   Future<dynamic> _nativeEvent(MethodCall call) async {
     if (_disposed) return;
+    if (call.method == 'wakeState' && wakeEnabled) {
+      wakeState = call.arguments as String;
+      notifyListeners();
+      return;
+    }
+    if (call.method == 'noticeDenied' && wakeEnabled) {
+      error = 'SMS ve test uyarıları için Ayarlar’dan bildirim izni ver.';
+      notifyListeners();
+      return;
+    }
+    if (call.method == 'wakeSignal') {
+      final signal = call.arguments;
+      if (wakeEnabled &&
+          paired &&
+          signal is String &&
+          _wakes.offer(signal, _now)) {
+        _flushWakes(signal);
+      }
+      return;
+    }
     if (call.method == 'mic') {
       if (live && !ending && call.arguments is Uint8List) {
         final data = call.arguments as Uint8List;

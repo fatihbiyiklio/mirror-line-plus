@@ -4,6 +4,8 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+val iphoneTrial = providers.gradleProperty("iphoneTrial").orNull == "true"
+
 android {
     namespace = "io.github.yildizib.mirrorline"
     compileSdk = 37
@@ -18,6 +20,8 @@ android {
     defaultConfig {
         // Keep the package ID of existing Plus installations.
         applicationId = "io.github.yildizib.mirrorline.qrtest"
+        manifestPlaceholders["trialLabel"] = if (iphoneTrial) "MirrorLine iPhone Test" else "MirrorLine Plus"
+        manifestPlaceholders["listenerLabel"] = if (iphoneTrial) "MirrorLine iPhone Test" else "MirrorLine Notification Listener"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 28 // APK Signature Scheme v3 supports signing key rotation on API 28+.
@@ -26,11 +30,17 @@ android {
         versionName = flutter.versionName
     }
 
+    if (iphoneTrial) {
+        defaultConfig.applicationId = "io.github.fatihbiyiklio.mirrorline.iphonetrial"
+        buildTypes.getByName("debug").versionNameSuffix = "-iphone-test"
+    }
+
     buildTypes {
         release {
             // The release APK is signed separately with apksigner and its signing lineage.
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            signingConfig = null
+            if (iphoneTrial) versionNameSuffix = "-iphone-test"
+            signingConfig = if (iphoneTrial) signingConfigs.getByName("debug") else null
         }
     }
 }

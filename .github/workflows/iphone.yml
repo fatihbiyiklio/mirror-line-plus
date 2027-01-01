@@ -1,4 +1,4 @@
-name: iPhone simulator
+name: iPhone simulator and device
 on:
   push:
     branches: [feature/iphone-local]
@@ -53,4 +53,43 @@ jobs:
         with:
           name: iphone-launch
           path: iphone.png
-          retention-days: 3
+          retention-days: 1
+
+  device:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter pub get
+      - run: flutter build ios --release --no-codesign
+      - name: Verify device target and package unsigned app
+        shell: bash
+        run: |
+          set -euo pipefail
+          app=build/ios/iphoneos/Runner.app
+          test -x "$app/Runner"
+          test ! -f "$app/embedded.mobileprovision"
+          test ! -d "$app/_CodeSignature"
+          lipo -verify_arch arm64 "$app/Runner"
+          xcrun vtool -show-build "$app/Runner" | tee platform.txt
+          grep -Eq 'platform +IOS[[:space:]]*$' platform.txt
+          plutil -extract UIBackgroundModes json -o - "$app/Info.plist" | grep -q bluetooth-central
+          mkdir -p build/iphone-package/Payload
+          ditto "$app" build/iphone-package/Payload/Runner.app
+          cd build/iphone-package
+          zip -qry MirrorLine-Plus-iPhone-Unsigned.ipa Payload
+          shasum -a 256 *.ipa > MirrorLine-Plus-iPhone-Unsigned.ipa.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: iphone-device-unsigned
+          if-no-files-found: error
+          retention-days: 1
+          path: |
+            build/iphone-package/*.ipa
+            build/iphone-package/*.sha256

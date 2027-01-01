@@ -32,8 +32,10 @@
 	<string>Android telefonundaki eşleşme kodunu tara.</string>
 	<key>NSMicrophoneUsageDescription</key>
 	<string>Yanıtladığın görüşmede sesini Android telefonuna ilet.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Eşleşen Android telefonundan arama, SMS ve bildirim için uyandırma sinyali al.</string>
 	<key>UIBackgroundModes</key>
-	<array><string>audio</string></array>
+	<array><string>audio</string><string>bluetooth-central</string></array>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>UIApplicationSceneManifest</key>
