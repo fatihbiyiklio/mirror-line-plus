@@ -219,6 +219,7 @@ class TelephonyChannel {
       switch (call.method) {
         case 'onCall':
         case 'onDesktop':
+          case 'onIphoneLink':
         case 'onVoiceClosed':
         case 'onVoiceInvite':
         case 'onVoiceDecline':

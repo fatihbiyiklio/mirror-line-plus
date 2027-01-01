@@ -1,21 +1,19 @@
 import 'dart:async';
 // ignore: deprecated_member_use
 import 'package:flutter/cupertino.dart' show CupertinoSwitch;
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:mirrorline/core/telephony/telephony_channel.dart';
-import 'package:mirrorline/features/connection/connection_facade.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/shared/mobile_surface.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 
-class IphonePairing extends ConsumerStatefulWidget {
-  const IphonePairing({super.key});
+class IphonePairing extends StatefulWidget {
+  const IphonePairing({super.key, required this.refreshSource});
+  final Future<void> Function() refreshSource;
   @override
-  ConsumerState<IphonePairing> createState() => _PairState();
+  State<IphonePairing> createState() => _PairState();
 }
 
-class _PairState extends ConsumerState<IphonePairing>
-    with WidgetsBindingObserver {
+class _PairState extends State<IphonePairing> with WidgetsBindingObserver {
   Timer? timer;
   bool visible = true, checking = false, busy = false;
   int mask = 3;
@@ -24,7 +22,7 @@ class _PairState extends ConsumerState<IphonePairing>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    ref.read(connectionFacadeProvider.notifier).refresh().whenComplete(refresh);
+    widget.refreshSource().whenComplete(refresh);
     timer = Timer.periodic(const Duration(seconds: 1), (_) => refresh());
   }
 
@@ -53,7 +51,7 @@ class _PairState extends ConsumerState<IphonePairing>
       final data = await TelephonyChannel.iphoneStatus();
       if (!mounted) return;
       if (data['paired'] == true && state['paired'] != true) {
-        unawaited(ref.read(connectionFacadeProvider.notifier).refresh());
+        unawaited(widget.refreshSource());
       }
       setState(() {
         state = data;
@@ -108,7 +106,7 @@ class _PairState extends ConsumerState<IphonePairing>
       );
     }
     if (op == 'iosForget' || op == 'iosAccess') {
-      await ref.read(connectionFacadeProvider.notifier).refresh();
+      await widget.refreshSource();
     }
     await refresh();
     if (mounted) setState(() => busy = false);
@@ -207,6 +205,14 @@ class _PairState extends ConsumerState<IphonePairing>
               ],
             ),
           ),
+          if (mask & 2 != 0)
+            const Padding(
+              padding: EdgeInsets.fromLTRB(12, 12, 12, 0),
+              child: Text(
+                'Doğrulama kodları da iPhone’da görünebilir. Gönderilen SMS’ler hattına yansır.',
+                style: TextStyle(fontSize: 13),
+              ),
+            ),
           if (mask & 1 != 0)
             const Padding(
               padding: EdgeInsets.all(12),

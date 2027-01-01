@@ -94,11 +94,19 @@ public final class Desktop {
     private boolean pending(){
         return !code.isEmpty() && attempts<5 && SystemClock.elapsedRealtime()<expires;
     }
+    private void connectionChanged(){
+        if(iphone)Voice.main.post(()->{
+            synchronized(this){
+                channel.invokeMethod("onIphoneLink",Collections.singletonMap("online",control!=null));
+            }
+        });
+    }
     private void clearSession(){
         if(control!=null)log("disconnected");
         session="";
         SSLSocket old=control, guest=waiting;
         control=waiting=null;
+        if(old!=null)connectionChanged();
         waitId=waitTag="";
         Voice.main.post(()->Voice.stopDesktop(old));
         setup.execute(()->{close(guest);close(old);});
@@ -196,7 +204,7 @@ public final class Desktop {
         if(!code.isEmpty()){
             map.put("generating",true);
             map.put("left",Math.max(0,(expires-now+999)/1000));
-            if(pending()&&identity!=null&&listener!=null){
+            if((pending()||!candidate.isEmpty())&&identity!=null&&listener!=null){
                 if(iphone){
                     if(!candidate.isEmpty())map.put("verify",candidate.substring(0,6));
                     else try {
@@ -213,12 +221,12 @@ public final class Desktop {
                     }catch(Exception e){map.put("error","QR hazırlanamadı.");}
                 }else map.put("code",code);
             }
-            if(attempts>=5)map.put("error","Deneme sınırına ulaşıldı. Yeni kodu bekle.");
+            if(attempts>=5&&candidate.isEmpty())map.put("error","Deneme sınırına ulaşıldı. Yeni kodu bekle.");
         }
         return map;
     }
     public synchronized boolean approve(String proof){
-        if(!iphone||!pending()||candidate.isEmpty()||!candidate.substring(0,6).equals(proof))return false;
+        if(!iphone||code.isEmpty()||SystemClock.elapsedRealtime()>=expires||candidate.isEmpty()||!candidate.substring(0,6).equals(proof))return false;
         approved=candidate;
         notifyAll();
         return true;
@@ -495,6 +503,7 @@ public final class Desktop {
                 if(!op.equals("open")&&!op.equals("pair"))return;
                 if(control!=null)clearSession();
                 log("authenticated");control=s;sid=session=(iphone?"i":"")+Integer.toString(++sequence);
+                connectionChanged();
                 boolean sync=first.optInt("history")==1;
                 enqueue(s,new JSONObject().put("type","ready").put("access",access)
                         .put("phoneName",phoneName()).put("history",1).toString());

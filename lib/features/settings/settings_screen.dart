@@ -113,7 +113,13 @@ class _SettingsScreenState extends ConsumerState<SettingsScreen> {
               trailing: const Icon(Icons.chevron_right_rounded),
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(builder: (_) => const IphonePairing()),
+                MaterialPageRoute(
+                  builder: (_) => IphonePairing(
+                    refreshSource: ref
+                        .read(connectionFacadeProvider.notifier)
+                        .refresh,
+                  ),
+                ),
               ),
             ),
           ),

@@ -4,7 +4,8 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:uuid/uuid.dart';
-import 'wire.dart';
+import 'package:mirrorline/features/iphone/wire.dart';
+import 'package:mirrorline/features/iphone/history.dart';
 
 const _bridge = MethodChannel('mirrorline/iphone');
 const _storage = FlutterSecureStorage(
@@ -20,6 +21,8 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
   SecureSocket? _control, _audio;
   Timer? _retry, _ping;
   Feed feed = Feed();
+  final _history = PhoneHistory();
+  Timer? _save;
   int _generation = 0;
   int access = 0;
   bool online = false, loading = true, joining = false;
@@ -45,9 +48,35 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     WidgetsBinding.instance.addObserver(this);
     _bridge.setMethodCallHandler(_nativeEvent);
     try {
+      if (const bool.fromEnvironment('ML_SIM_CHECK')) {
+        const key = 'mirrorline.simulator.check';
+        await _storage.write(key: key, value: 'test');
+        final result = await _storage.read(key: key);
+        await _storage.delete(key: key);
+        if (result != 'test' || await _storage.read(key: key) != null)
+          throw StateError('Keychain');
+        debugPrint('MirrorLine simulator storage OK');
+      }
       final saved = await _storage.read(key: _linkKey);
-      if (saved != null) _link = PhoneLink.parse(saved, saved: true);
-    } catch (_) {
+      if (saved != null) {
+        _link = PhoneLink.parse(saved, saved: true);
+        try {
+          final snapshot = await _history.read(_link!);
+          if (snapshot != null) {
+            name = snapshot['phoneName'];
+            access = snapshot['access'];
+            feed.items.addAll((snapshot['rows'] as Json).cast<String, Json>());
+          }
+        } catch (_) {
+          error = 'Kayıtlar telefon bağlandığında yeniden alınacak.';
+        }
+      }
+    } catch (e) {
+      if (const bool.fromEnvironment('ML_SIM_CHECK')) {
+        debugPrint(
+          'MirrorLine simulator storage failure ${e is PlatformException ? e.code : e.runtimeType}',
+        );
+      }
       error = 'Eşleşme okunamadı. Telefonun kilidini açıp tekrar dene.';
     }
     if (_disposed) return;
@@ -59,6 +88,7 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _foreground = state == AppLifecycleState.resumed;
+    if (!_foreground && _save?.isActive == true) _saveHistory();
     if (_foreground && paired && callId == null && !joining) {
       if (online) {
         _send({'op': 'ping'});
@@ -66,6 +96,19 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
         unawaited(connect());
       }
     }
+  }
+
+  void _saveHistory() {
+    _save?.cancel();
+    if (_link == null || !feed.complete) return;
+    unawaited(
+      _history.store(_link!, name, access, feed).catchError((Object _) {
+        if (!_disposed && paired) {
+          error = 'Geçmiş iPhone’a kaydedilemedi.';
+          notifyListeners();
+        }
+      }),
+    );
   }
 
   void _send(Json message) {
@@ -148,13 +191,19 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
       _link = PhoneLink.parse(saved, saved: true);
       _host = host;
       name = hello['phoneName'] ?? 'Android';
-      access = hello['access'] as int;
+      final mask = hello['access'] as int;
+      if (access & ~mask != 0) await _history.clear();
+      if (epoch != _generation) return;
+      access = mask;
       // The source snapshot is authoritative. Never re-alert historical events.
       feed = Feed();
       online = true;
       joining = false;
       proof = null;
       notifyListeners();
+      if (invitation != null && access & 1 != 0) {
+        unawaited(_requestMic(epoch));
+      }
       _ping = Timer.periodic(const Duration(seconds: 12), (_) {
         if (online && epoch == _generation) _send({'op': 'ping'});
       });
@@ -182,15 +231,35 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
         }
         if (last != feed.ringing) {
           if (feed.ringing != null) {
-            await _bridge.invokeMethod('ring', {
+            final reported = await _bridge.invokeMethod<bool>('ring', {
               'id': feed.ringing,
               'name': caller,
             });
+            if (reported != true) {
+              feed.ringing = null;
+              error = 'iPhone arama ekranını açamadı.';
+            }
           } else if (callId == null) {
             await _endNative();
           }
         }
-        if (message['type'] != 'pong') notifyListeners();
+        final type = message['type'] as String;
+        if (type == 'call_status' &&
+            callId != null &&
+            message['data']['id'] == callId &&
+            message['data']['status'] != 'answered') {
+          _endAudio();
+          await _endNative();
+        }
+        if (type != 'pong') {
+          if (type == 'history_done' || type.endsWith('_delete')) {
+            _saveHistory();
+          } else if (feed.complete) {
+            _save?.cancel();
+            _save = Timer(const Duration(milliseconds: 450), _saveHistory);
+          }
+          notifyListeners();
+        }
       }
     } catch (_) {
       if (epoch == _generation) {
@@ -212,7 +281,20 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _requestMic(int epoch) async {
+    try {
+      if (await microphone()) return;
+    } on PlatformException {
+      // A missing permission never answers a call on the Android source.
+    }
+    if (!_disposed && epoch == _generation && online) {
+      error = 'Görüşme için Ayarlar’dan mikrofon erişimi ver.';
+      notifyListeners();
+    }
+  }
+
   void _reset() {
+    if (_save?.isActive == true) _saveHistory();
     _control?.destroy();
     _control = null;
     _ping?.cancel();
@@ -234,6 +316,7 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     error = null;
     name = 'Android';
     await _storage.delete(key: _linkKey);
+    await _history.clear();
     if (!_disposed) notifyListeners();
   }
 
@@ -290,6 +373,7 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
           hangup();
         }
       case 'interrupted':
+        feed.ringing = null;
         _endAudio();
         error = 'Ses durdu. Android telefonu kontrol et.';
         notifyListeners();
@@ -320,7 +404,10 @@ class PhoneClient extends ChangeNotifier with WidgetsBindingObserver {
     try {
       final link = _link!;
       socket = await link.dial(_host!);
-      if (epoch != _generation || callId != id || ending || feed.ringing != id) {
+      if (epoch != _generation ||
+          callId != id ||
+          ending ||
+          feed.ringing != id) {
         return;
       }
       _audio = socket;

@@ -55,6 +55,8 @@ typedef ShowNotification =
       NotificationPayload? payload,
     });
 
+final iphoneOnlineProvider = StateProvider<bool>((_) => false);
+
 final connectionFacadeProvider = StateNotifierProvider<ConnectionFacade, bool>((
   ref,
 ) {
@@ -1287,6 +1289,11 @@ class ConnectionFacade extends StateNotifier<bool> with WidgetsBindingObserver {
     TelephonyChannel.setEventHandler((type, data) async {
       if (type == 'onVoiceClosed') {
         _devices.calls.failedSetup(data['id'] as String);
+        return;
+      }
+      if (type == 'onIphoneLink') {
+        _ref.read(iphoneOnlineProvider.notifier).state =
+            isSource && data['online'] == true;
         return;
       }
       if (type == 'onDesktop') {

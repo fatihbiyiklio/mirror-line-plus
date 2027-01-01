@@ -1,5 +1,21 @@
 # MirrorLine Plus
 
+> **iPhone geliştirme dalı** · Bu dalda SIM kartlı Android, iPhone’a doğrudan yerel ağ üzerinden bağlanır. Aşağıdaki 0.9.6 indirmeleri kararlı Android ve Windows sürümüne aittir. iPhone bağlantısı için bu daldaki Android kaynak kodu gerekir. Henüz TestFlight paketi yayımlanmadı.
+
+### iPhone prototipi
+
+1. Android’de SIM kartlı telefon rolünü seçin. İkinci bir Android veya bilgisayar gerekmez. Aynı Wi-Fi ağına bağlanın veya Android’in mobil erişim noktasını kullanın.
+2. Android’de **Ayarlar → iPhone bağlantısı** bölümünden izinleri seçin. SMS izni doğrulama kodlarını da açar. Uygulama bildirimleri başlangıçta kapalıdır.
+3. **QR kodu oluştur** seçeneğine dokunun. iPhone’da **QR Tara** ile kodu okutun. Altı karakter iki ekranda aynıysa Android’den onaylayın. Eşleşme bilgisi iPhone’un Anahtar Zinciri’nde tutulur.
+4. Çağrıları denemek için Android’de Shizuku’yu yetkilendirin. iPhone’da mikrofon izni verin ve uygulamayı açık tutun. Paylaşımlı ses modunda Android’in mikrofonu ve ahizesi açık kalabilir.
+5. Ödünç iPhone’u geri vermeden önce eşleşmeyi iki cihazdan da kaldırın. Yanıt yetkileri ve görüşme sesi saklanmaz. Şifreli önbellek temizlendiğinde geçmiş Android’den tekrar alınır.
+
+Kilitliyken yeni çağrı ve bildirim teslimi garanti edilmez. Prototip APNs veya harici sunucu kullanmaz. Gerçek cihazda çift yönlü ses, hotspot ve kilit ekranı denemeleri henüz yapılmadı. Windows ve iPhone ayrı oturumlar kullanır.
+
+**Geliştiriciler için** · `flutter pub get`, `flutter test test/iphone_test.dart` ve macOS’ta `flutter build ios --simulator --debug` komutlarıyla deneyebilirsiniz. CI’da kullanılan `ML_SIM_CHECK` yalnızca simülatörde örnek bir Anahtar Zinciri kaydı oluşturur, okur ve siler.
+
+## Kararlı sürüm
+
 **Tek SIM kartla iki Android telefon ve bir Windows bilgisayar.** SIM kartlı telefona gelen aramaları ikinci telefonunuzdan veya bilgisayarınızdan yanıtlayın. SMS gönderin, seçtiğiniz uygulamaların bildirimlerini görün ve desteklenen mesajlara cevap verin.
 
 Cihazlar aynı Wi-Fi ağı veya SIM kartlı telefonun mobil erişim noktası üzerinden doğrudan haberleşir. MirrorLine için hesap ya da ayrı bir sunucu gerekmez.

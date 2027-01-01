@@ -146,7 +146,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final isConnected = ref.watch(connectionFacadeProvider);
+    final isConnected =
+        ref.watch(connectionFacadeProvider) || ref.watch(iphoneOnlineProvider);
     final l = AppLocalizations.of(context);
     return MobileSurface(
       index: _selectedIndex,

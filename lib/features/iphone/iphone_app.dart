@@ -5,8 +5,8 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:mirrorline/core/theme/theme.dart';
 import 'package:mirrorline/shared/material.dart';
 import 'package:mirrorline/shared/mobile_surface.dart';
-import 'client.dart';
-import 'wire.dart';
+import 'package:mirrorline/features/iphone/client.dart';
+import 'package:mirrorline/features/iphone/wire.dart';
 
 class IphoneApp extends StatelessWidget {
   const IphoneApp({super.key});
@@ -14,6 +14,7 @@ class IphoneApp extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     debugShowCheckedModeBanner: false,
     title: 'MirrorLine Plus',
+    // ignore: deprecated_member_use
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [Locale('tr')],
     theme: buildMirrorLineTheme(Brightness.light),
@@ -405,12 +406,17 @@ class Welcome extends StatelessWidget {
                         color: Color(0xff007aff),
                       ),
                       SizedBox(width: 9),
-                      Text(
-                        'MirrorLine Plus',
-                        style: TextStyle(
-                          fontSize: 17,
-                          letterSpacing: -0.4,
-                          fontWeight: FontWeight.w700,
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            'MirrorLine Plus',
+                            style: TextStyle(
+                              fontSize: 17,
+                              letterSpacing: -0.4,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                       ),
                     ],
@@ -485,7 +491,7 @@ class Welcome extends StatelessWidget {
                               style: TextStyle(fontWeight: FontWeight.w600),
                             ),
                             subtitle: Text(
-                              'MirrorLine Plus → Ayarlar → iPhone bağlantısı',
+                              'Ayarlar’da iPhone bağlantısını seç.',
                             ),
                           ),
                         ],
